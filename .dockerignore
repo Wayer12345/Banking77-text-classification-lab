@@ -1,0 +1,64 @@
+# ─── Version control ─────────────────────────────────────────────────────────
+.git
+.gitignore
+.gitattributes
+
+# ─── Python environment and build artifacts ──────────────────────────────────
+.venv
+venv
+env
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+
+# ─── Testing and quality tools ───────────────────────────────────────────────
+tests/
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov/
+.tox
+.hypothesis
+
+# ─── IDE and editor ──────────────────────────────────────────────────────────
+.cursor
+.vscode
+.idea
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ─── Documentation ───────────────────────────────────────────────────────────
+docs/
+*.md
+*.docx
+
+# ─── Datasets — mount or download at runtime, never bake into image ──────────
+data/
+
+# ─── Model artifacts — mount at runtime (too large to bake in) ───────────────
+artifacts/
+
+# ─── Secrets and environment ─────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+.env.example
+
+# ─── Temporary / misc ────────────────────────────────────────────────────────
+*.log
+*.tmp
+tmp/
+temp/
+.deepeval
+node_modules/
+.turbo/
