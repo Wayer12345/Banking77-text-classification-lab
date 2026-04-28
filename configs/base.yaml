@@ -1,0 +1,41 @@
+# Base config for the initial data pipeline
+project:
+  name: "BBC-news-classification-lab"
+  version: "0.1.0"
+  random_seed: 42
+
+# Dataset paths and schema
+data:
+  raw_path: "data/raw/bbc-text.csv"
+  processed_dir: "data/processed"
+  robustness_dir: "data/robustness"
+  text_column: "text"
+  label_column: "category"
+  label_mapping_path: "data/processed/label_mapping.json"
+
+split:
+  train_size: 0.70
+  val_size: 0.15
+  test_size: 0.15
+  stratify: true
+  random_seed: 42
+
+preprocessing:
+  drop_duplicates: true
+  drop_empty_texts: true
+  normalize_whitespace: true
+  lowercase_labels: true
+
+output:
+  train_path: "data/processed/train.csv"
+  val_path: "data/processed/val.csv"
+  test_path: "data/processed/test.csv"
+
+artifacts:
+  models_dir: "artifacts/models"
+  dapt_dir: "artifacts/dapt"
+  calibrators_dir: "artifacts/calibrators"
+  reports_dir: "artifacts/reports"
+
+logging:
+  level: "INFO"
