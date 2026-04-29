@@ -6,7 +6,7 @@ project:
 
 # Dataset paths and schema
 data:
-  raw_path: "data/raw/bbc-text.csv"
+  raw_path: "data/raw/banking77.csv"
   processed_dir: "data/processed"
   robustness_dir: "data/robustness"
   text_column: "text"

@@ -18,9 +18,15 @@ training:
 data:
   train_path: "data/processed/train.csv"
   val_path: "data/processed/val.csv"
+  test_path: "data/processed/test.csv"
   label_mapping_path: "data/processed/label_mapping.json"
   text_column: "text"
   label_id_column: "label_id"
+
+evaluation:
+  model_dir: "artifacts/models/full_finetune"   # directory containing saved model & tokenizer
+  report_dir: "artifacts/reports/full_finetune" # where metrics/predictions are written
+  per_device_eval_batch_size: 16
 
 project:
   random_seed: 42
