@@ -28,19 +28,13 @@ def build_sequence_classifier(
         raise ValueError(f"num_labels must be >= 2, got {num_labels}.")
 
     if (id2label is None) != (label2id is None):
-        raise ValueError(
-            "id2label and label2id must both be provided or both be None."
-        )
+        raise ValueError("id2label and label2id must both be provided or both be None.")
 
     if id2label is not None and label2id is not None:
         if len(id2label) != num_labels:
-            raise ValueError(
-                f"id2label has {len(id2label)} entries but num_labels={num_labels}."
-            )
+            raise ValueError(f"id2label has {len(id2label)} entries but num_labels={num_labels}.")
         if len(label2id) != num_labels:
-            raise ValueError(
-                f"label2id has {len(label2id)} entries but num_labels={num_labels}."
-            )
+            raise ValueError(f"label2id has {len(label2id)} entries but num_labels={num_labels}.")
         for idx, label in id2label.items():
             if label2id.get(label) != idx:
                 raise ValueError(

@@ -1,0 +1,29 @@
+# Full fine-tuning config — all transformer layers are updated during training.
+
+model:
+  name: "distilbert-base-uncased"
+  max_length: 512          # max token length passed to the tokenizer
+
+training:
+  output_dir: "artifacts/models/full_finetune"
+  learning_rate: 0.00002
+  per_device_train_batch_size: 16
+  per_device_eval_batch_size: 16
+  num_train_epochs: 3
+  weight_decay: 0.01
+  warmup_ratio: 0.1        # fraction of total steps used for LR warm-up
+  logging_steps: 50
+  save_total_limit: 2      # keep only the 2 most recent checkpoints
+
+data:
+  train_path: "data/processed/train.csv"
+  val_path: "data/processed/val.csv"
+  label_mapping_path: "data/processed/label_mapping.json"
+  text_column: "text"
+  label_id_column: "label_id"
+
+project:
+  random_seed: 42
+
+logging:
+  level: "INFO"
