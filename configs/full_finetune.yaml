@@ -21,6 +21,7 @@ data:
   test_path: "data/processed/test.csv"
   label_mapping_path: "data/processed/label_mapping.json"
   text_column: "text"
+  label_column: "category" # human-readable label column (string)
   label_id_column: "label_id"
 
 evaluation:
