@@ -2,7 +2,7 @@
 
 model:
   name: "distilbert-base-uncased"
-  max_length: 512          # max token length passed to the tokenizer
+  max_length: 512 # max token length passed to the tokenizer
 
 training:
   output_dir: "artifacts/models/full_finetune"
@@ -11,9 +11,9 @@ training:
   per_device_eval_batch_size: 16
   num_train_epochs: 3
   weight_decay: 0.01
-  warmup_ratio: 0.1        # fraction of total steps used for LR warm-up
+  warmup_ratio: 0.1 # fraction of total steps used for LR warm-up
   logging_steps: 50
-  save_total_limit: 2      # keep only the 2 most recent checkpoints
+  save_total_limit: 2 # keep only the 2 most recent checkpoints
 
 data:
   train_path: "data/processed/train.csv"
@@ -24,8 +24,15 @@ data:
   label_id_column: "label_id"
 
 evaluation:
-  model_dir: "artifacts/models/full_finetune"   # directory containing saved model & tokenizer
+  model_dir: "artifacts/models/full_finetune" # directory containing saved model & tokenizer
   report_dir: "artifacts/reports/full_finetune" # where metrics/predictions are written
+  per_device_eval_batch_size: 16
+
+calibration:
+  model_dir: "artifacts/models/full_finetune" # trained model to calibrate
+  calibrator_dir: "artifacts/calibrators/full_finetune" # where temperature.json is written
+  report_dir: "artifacts/reports/full_finetune" # where calibration metrics/bins are written
+  n_bins: 15 # number of confidence bins for ECE
   per_device_eval_batch_size: 16
 
 project:
