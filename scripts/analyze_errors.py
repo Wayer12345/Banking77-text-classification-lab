@@ -10,7 +10,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 from pathlib import Path
 from typing import Any
@@ -19,6 +18,7 @@ import pandas as pd
 
 from transferlab.evaluation.error_analysis import build_error_analysis_report
 from transferlab.utils.config import get_required, load_yaml_config
+from transferlab.utils.io import write_json
 from transferlab.utils.logging import setup_logging
 
 logger = logging.getLogger(__name__)
@@ -43,11 +43,7 @@ def save_error_analysis_artifacts(
 
     # Full JSON report
     report_path = out / "error_analysis.json"
-    serialisable = {
-        k: v for k, v in report.items() if not isinstance(v, list) or True
-    }
-    with report_path.open("w", encoding="utf-8") as f:
-        json.dump(serialisable, f, indent=2, ensure_ascii=False)
+    write_json(report_path, report)
     logger.info("Saved error analysis report → %s", report_path)
 
     # CSV sub-reports

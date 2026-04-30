@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 from pathlib import Path
 from typing import Any
@@ -16,6 +15,7 @@ from transferlab.data.preprocessing import (
 )
 from transferlab.data.splitting import split_train_val_test
 from transferlab.utils.config import get_required, load_yaml_config
+from transferlab.utils.io import write_json
 from transferlab.utils.logging import setup_logging
 
 
@@ -85,14 +85,13 @@ def run_prepare_data(config: dict[str, Any]) -> None:
     )
     logger.debug("Project random seed (from config): %s", project_random_seed)
 
-    for output_path in (train_path, val_path, test_path, label_mapping_path):
+    for output_path in (train_path, val_path, test_path):
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
     train_df.to_csv(train_path, index=False)
     val_df.to_csv(val_path, index=False)
     test_df.to_csv(test_path, index=False)
-    with label_mapping_path.open("w", encoding="utf-8") as file:
-        json.dump(label_mapping, file, indent=2, ensure_ascii=False)
+    write_json(label_mapping_path, label_mapping)
 
     logger.info("Saved train dataset to: %s", train_path)
     logger.info("Saved val dataset to: %s", val_path)

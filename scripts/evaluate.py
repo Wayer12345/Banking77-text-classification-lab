@@ -10,7 +10,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 from pathlib import Path
 from typing import Any
@@ -29,6 +28,7 @@ from transformers import (
 from transferlab.data.tokenization import tokenize_dataframe
 from transferlab.evaluation.metrics import compute_classification_metrics
 from transferlab.utils.config import get_required, load_yaml_config
+from transferlab.utils.io import read_json, write_json
 from transferlab.utils.logging import setup_logging
 
 logger = logging.getLogger(__name__)
@@ -61,8 +61,7 @@ def load_label_mapping(path: str | Path) -> dict[str, int]:
     if not mapping_path.exists():
         raise FileNotFoundError(f"Label mapping file not found: '{mapping_path}'.")
 
-    with mapping_path.open("r", encoding="utf-8") as fh:
-        raw: dict[str, Any] = json.load(fh)
+    raw: dict[str, Any] = read_json(mapping_path)
 
     if not raw:
         raise ValueError(f"Label mapping at '{mapping_path}' is empty.")
@@ -106,8 +105,7 @@ def save_evaluation_artifacts(
     out.mkdir(parents=True, exist_ok=True)
 
     metrics_path = out / "metrics.json"
-    with metrics_path.open("w", encoding="utf-8") as fh:
-        json.dump(metrics, fh, indent=2, default=str)
+    write_json(metrics_path, metrics)
     logger.info("Metrics saved → %s", metrics_path)
 
     predictions_path = out / "predictions.csv"
@@ -115,8 +113,7 @@ def save_evaluation_artifacts(
     logger.info("Predictions saved → %s", predictions_path)
 
     report_path = out / "classification_report.json"
-    with report_path.open("w", encoding="utf-8") as fh:
-        json.dump(classification_report, fh, indent=2, default=str)
+    write_json(report_path, classification_report)
     logger.info("Classification report saved → %s", report_path)
 
 

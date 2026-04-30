@@ -24,6 +24,7 @@ from typing import Any
 
 from transferlab.inference.predictor import Predictor
 from transferlab.utils.config import load_yaml_config
+from transferlab.utils.io import read_lines, write_jsonl
 from transferlab.utils.logging import setup_logging
 
 logger = logging.getLogger(__name__)
@@ -102,38 +103,6 @@ def _resolve_inference_settings(config: dict[str, Any]) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# I/O helpers
-# ---------------------------------------------------------------------------
-
-
-def _read_input_file(path: str | Path) -> list[str]:
-    """Read a plain-text file and return non-empty lines.
-
-    Args:
-        path: Path to the file (UTF-8 encoded, one example per line).
-
-    Returns:
-        List of non-empty, stripped text strings.
-    """
-    lines = Path(path).read_text(encoding="utf-8").splitlines()
-    return [line for line in lines if line.strip()]
-
-
-def _write_jsonl(path: str | Path, records: list[dict[str, Any]]) -> None:
-    """Write a list of dicts to a JSONL file (one JSON object per line).
-
-    Args:
-        path: Output file path.
-        records: List of dicts to serialise.
-    """
-    out = Path(path)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with out.open("w", encoding="utf-8") as fh:
-        for record in records:
-            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
-
-
-# ---------------------------------------------------------------------------
 # Core orchestration
 # ---------------------------------------------------------------------------
 
@@ -188,7 +157,7 @@ def run_prediction(
     if text is not None:
         texts = [text]
     else:
-        texts = _read_input_file(input_file)  # type: ignore[arg-type]
+        texts = read_lines(input_file)  # type: ignore[arg-type]
 
     logger.info("Number of examples: %d", len(texts))
 
@@ -196,7 +165,7 @@ def run_prediction(
 
     if input_file is not None and output_file is not None:
         logger.info("Writing predictions to: %s", output_file)
-        _write_jsonl(output_file, predictions)
+        write_jsonl(output_file, predictions)
 
     return predictions
 

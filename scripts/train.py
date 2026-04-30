@@ -10,19 +10,18 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
-import yaml
 
 from transferlab.data.tokenization import build_tokenizer, tokenize_dataframe
 from transferlab.models.factory import build_sequence_classifier
 from transferlab.training.seed import set_seed
 from transferlab.training.trainer import build_trainer
 from transferlab.utils.config import get_required, load_yaml_config
+from transferlab.utils.io import copy_file, read_json, write_json, write_yaml
 from transferlab.utils.logging import setup_logging
 
 logger = logging.getLogger(__name__)
@@ -50,8 +49,7 @@ def load_label_mapping(path: str | Path) -> dict[str, int]:
     if not mapping_path.exists():
         raise FileNotFoundError(f"Label mapping file not found: '{mapping_path}'.")
 
-    with mapping_path.open("r", encoding="utf-8") as fh:
-        raw: dict[str, Any] = json.load(fh)
+    raw: dict[str, Any] = read_json(mapping_path)
 
     if not raw:
         raise ValueError(f"Label mapping at '{mapping_path}' is empty.")
@@ -89,18 +87,15 @@ def save_training_artifacts(
     out.mkdir(parents=True, exist_ok=True)
 
     metrics_path = out / "train_metrics.json"
-    with metrics_path.open("w", encoding="utf-8") as fh:
-        json.dump(metrics, fh, indent=2, default=str)
+    write_json(metrics_path, metrics)
     logger.info("Metrics saved → %s", metrics_path)
 
     config_path = out / "training_config.yaml"
-    with config_path.open("w", encoding="utf-8") as fh:
-        yaml.safe_dump(config, fh, default_flow_style=False, allow_unicode=True)
+    write_yaml(config_path, config)
     logger.info("Training config saved → %s", config_path)
 
     label_mapping_src = Path(get_required(config, "data.label_mapping_path"))
-    label_mapping_dst = out / "label_mapping.json"
-    label_mapping_dst.write_bytes(label_mapping_src.read_bytes())
+    label_mapping_dst = copy_file(label_mapping_src, out / "label_mapping.json")
     logger.info("Label mapping saved → %s", label_mapping_dst)
 
 

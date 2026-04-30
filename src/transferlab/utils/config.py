@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import yaml
+from transferlab.utils.io import read_yaml
 
 
 def load_yaml_config(path: str | Path) -> dict[str, Any]:
@@ -26,19 +26,7 @@ def load_yaml_config(path: str | Path) -> dict[str, Any]:
         raise FileNotFoundError(f"Config file was not found: '{config_path}'.")
     if not config_path.is_file():
         raise FileNotFoundError(f"Config path exists but is not a file: '{config_path}'.")
-
-    try:
-        with config_path.open("r", encoding="utf-8") as file:
-            loaded = yaml.safe_load(file)
-    except yaml.YAMLError as error:
-        raise ValueError(f"Invalid YAML in config file '{config_path}': {error}") from error
-
-    if loaded is None:
-        raise ValueError(f"Config file '{config_path}' is empty.")
-    if not isinstance(loaded, dict):
-        raise ValueError(f"Config root must be a mapping in '{config_path}'.")
-
-    return loaded
+    return read_yaml(config_path)
 
 
 def get_required(config: dict[str, Any], dotted_key: str) -> Any:

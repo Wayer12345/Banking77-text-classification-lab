@@ -7,7 +7,6 @@ Used by both the CLI script ``scripts/predict.py`` and the FastAPI serving layer
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +16,8 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 from transferlab.calibration.temperature_scaling import apply_temperature
 from transferlab.inference.abstention import predict_with_abstention
+from transferlab.utils.device import select_device
+from transferlab.utils.io import read_json
 
 
 class Predictor:
@@ -68,7 +69,7 @@ class Predictor:
         self.model = AutoModelForSequenceClassification.from_pretrained(self.model_dir)
         self.model.eval()
 
-        self.device = self._select_device(device)
+        self.device = select_device(device)
         self.model.to(self.device)
 
         mapping_path = (
@@ -167,17 +168,6 @@ class Predictor:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _select_device(device: str | None) -> torch.device:
-        """Resolve the target device, auto-detecting when *device* is ``None``."""
-        if device is not None:
-            return torch.device(device)
-        if torch.cuda.is_available():
-            return torch.device("cuda")
-        if torch.backends.mps.is_available():
-            return torch.device("mps")
-        return torch.device("cpu")
-
-    @staticmethod
     def _load_label_mapping(
         path: Path,
     ) -> tuple[dict[str, int], dict[int, str]]:
@@ -199,8 +189,7 @@ class Predictor:
         if not path.exists():
             raise FileNotFoundError(f"label_mapping not found: {path}")
 
-        with path.open() as fh:
-            raw: dict[str, int] = json.load(fh)
+        raw: dict[str, int] = read_json(path)
 
         if not raw:
             raise ValueError(f"label_mapping is empty: {path}")
@@ -251,8 +240,7 @@ class Predictor:
     @staticmethod
     def _read_temperature_file(path: Path) -> float:
         """Parse a temperature JSON file and return the scalar value."""
-        with path.open() as fh:
-            data = json.load(fh)
+        data = read_json(path)
 
         # Accept {"temperature": 1.23} or bare scalar 1.23
         if isinstance(data, dict):
@@ -265,7 +253,8 @@ class Predictor:
             value = data
         else:
             raise ValueError(
-                f"temperature.json must be a number or dict with 'temperature' key, got {type(data)}"
+                "temperature.json must be a number or dict with 'temperature' key, "
+                f"got {type(data)}"
             )
 
         temperature = float(value)

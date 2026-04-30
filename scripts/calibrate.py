@@ -10,7 +10,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 import math
 from pathlib import Path
@@ -30,6 +29,7 @@ from transferlab.calibration.ece import compute_calibration_bins, softmax
 from transferlab.calibration.temperature_scaling import apply_temperature, calibrate_logits
 from transferlab.data.tokenization import tokenize_dataframe
 from transferlab.utils.config import get_required, load_yaml_config
+from transferlab.utils.io import write_json
 from transferlab.utils.logging import setup_logging
 
 logger = logging.getLogger(__name__)
@@ -49,13 +49,6 @@ def _nan_to_none(obj: Any) -> Any:
     if isinstance(obj, list):
         return [_nan_to_none(item) for item in obj]
     return obj
-
-
-def _write_json(path: Path, data: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as fh:
-        json.dump(_nan_to_none(data), fh, indent=2)
-    logger.info("Saved → %s", path)
 
 
 def save_calibration_artifacts(
@@ -82,10 +75,14 @@ def save_calibration_artifacts(
     cal_dir = Path(calibrator_dir)
     rep_dir = Path(report_dir)
 
-    _write_json(cal_dir / "temperature.json", {"temperature": temperature})
-    _write_json(rep_dir / "calibration_metrics.json", calibration_report)
-    _write_json(rep_dir / "calibration_bins_before.json", bins_before)
-    _write_json(rep_dir / "calibration_bins_after.json", bins_after)
+    for path, data in [
+        (cal_dir / "temperature.json", {"temperature": temperature}),
+        (rep_dir / "calibration_metrics.json", calibration_report),
+        (rep_dir / "calibration_bins_before.json", bins_before),
+        (rep_dir / "calibration_bins_after.json", bins_after),
+    ]:
+        write_json(path, _nan_to_none(data))
+        logger.info("Saved → %s", path)
 
 
 # ---------------------------------------------------------------------------
