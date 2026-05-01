@@ -1,0 +1,11 @@
+# LoRA config — parameter-efficient fine-tuning via low-rank adapter layers.
+#
+# NOTE: LoRA strategy is not yet implemented. This config is a placeholder.
+# Support will be added in a future iteration once PEFT integration is complete.
+
+strategy:
+  name: "lora"
+  # lora_r: 16           # rank of LoRA decomposition
+  # lora_alpha: 32       # scaling factor
+  # lora_dropout: 0.1
+  # target_modules: ["q_lin", "v_lin"]  # DistilBERT attention projection layers

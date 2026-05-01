@@ -1,0 +1,57 @@
+# Gradual-unfreezing config — currently approximated by freezing all but the last N transformer layers.
+#
+# Temporary approximation of gradual unfreezing.
+# True epoch-wise gradual unfreezing will be implemented later via TrainerCallback.
+
+strategy:
+  name: "last_n_layers"
+  n_layers: 2 # number of transformer layers (from the top) kept unfrozen during training
+
+model:
+  name: "distilbert-base-uncased"
+  max_length: 512 # max token length passed to the tokenizer
+
+training:
+  output_dir: "artifacts/models/last_n_layers"
+  learning_rate: 0.00002
+  per_device_train_batch_size: 16
+  per_device_eval_batch_size: 16
+  num_train_epochs: 3
+  weight_decay: 0.01
+  warmup_ratio: 0.1 # fraction of total steps used for LR warm-up
+  logging_steps: 50
+  save_total_limit: 2 # keep only the 2 most recent checkpoints
+
+data:
+  train_path: "data/processed/train.csv"
+  val_path: "data/processed/val.csv"
+  test_path: "data/processed/test.csv"
+  label_mapping_path: "data/processed/label_mapping.json"
+  text_column: "text"
+  label_column: "category" # human-readable label column (string)
+  label_id_column: "label_id"
+
+evaluation:
+  model_dir: "artifacts/models/last_n_layers" # directory containing saved model & tokenizer
+  report_dir: "artifacts/reports/last_n_layers" # where metrics/predictions are written
+  per_device_eval_batch_size: 16
+
+inference:
+  model_dir: "artifacts/models/last_n_layers" # directory containing saved model & tokenizer
+  label_mapping_path: "data/processed/label_mapping.json"
+  # temperature_path: "artifacts/calibrators/last_n_layers/temperature.json"  # optional, for calibrated inference
+  abstention_threshold: 0.5 # minimum confidence to emit a prediction (0 = never abstain)
+  max_length: 512 # max token length passed to the tokenizer
+
+calibration:
+  model_dir: "artifacts/models/last_n_layers" # trained model to calibrate
+  calibrator_dir: "artifacts/calibrators/last_n_layers" # where temperature.json is written
+  report_dir: "artifacts/reports/last_n_layers" # where calibration metrics/bins are written
+  n_bins: 15 # number of confidence bins for ECE
+  per_device_eval_batch_size: 16
+
+project:
+  random_seed: 42
+
+logging:
+  level: "INFO"

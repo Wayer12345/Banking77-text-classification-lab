@@ -19,6 +19,7 @@ import pandas as pd
 from transferlab.data.tokenization import build_tokenizer, tokenize_dataframe
 from transferlab.models.factory import build_sequence_classifier
 from transferlab.training.seed import set_seed
+from transferlab.training.strategies import apply_training_strategy
 from transferlab.training.trainer import build_trainer
 from transferlab.utils.config import get_required, load_yaml_config
 from transferlab.utils.io import copy_file, read_json, write_json, write_yaml
@@ -75,13 +76,19 @@ def save_training_artifacts(
     output_dir: str | Path,
     config: dict[str, Any],
     metrics: dict[str, float],
+    label_mapping: dict[str, int] | None = None,
+    strategy_summary: dict[str, Any] | None = None,
 ) -> None:
-    """Save metrics, training config, and label mapping to output_dir.
+    """Save metrics, training config, label mapping, and strategy summary to output_dir.
 
     Args:
         output_dir: Directory where all artifacts are written.
         config: Full parsed training config dictionary.
         metrics: Evaluation metrics to persist as JSON.
+        label_mapping: Unused; kept for API compatibility. Label mapping is always
+            copied from the path declared in config.
+        strategy_summary: Optional strategy summary returned by apply_training_strategy.
+            When provided, written to strategy_summary.json.
     """
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -97,6 +104,11 @@ def save_training_artifacts(
     label_mapping_src = Path(get_required(config, "data.label_mapping_path"))
     label_mapping_dst = copy_file(label_mapping_src, out / "label_mapping.json")
     logger.info("Label mapping saved → %s", label_mapping_dst)
+
+    if strategy_summary is not None:
+        strategy_path = out / "strategy_summary.json"
+        write_json(strategy_path, strategy_summary)
+        logger.info("Strategy summary saved → %s", strategy_path)
 
 
 def run_training(config: dict[str, Any]) -> dict[str, float]:
@@ -183,6 +195,19 @@ def run_training(config: dict[str, Any]) -> dict[str, float]:
         label2id=label2id,
     )
 
+    # --- Training strategy ---
+    strategy_summary = apply_training_strategy(
+        model=model,
+        strategy_config=config.get("strategy"),
+    )
+    logger.info(
+        "Strategy: %s | trainable: %d / %d (%.2f%%)",
+        strategy_summary["strategy"],
+        strategy_summary["trainable_params"],
+        strategy_summary["total_params"],
+        strategy_summary["trainable_ratio"] * 100,
+    )
+
     # --- Trainer ---
     training_cfg: dict[str, Any] = config.get("training", {})
     trainer = build_trainer(
@@ -221,7 +246,7 @@ def run_training(config: dict[str, Any]) -> dict[str, float]:
     logger.info("Tokenizer saved → %s", out)
 
     # --- Save remaining artifacts ---
-    save_training_artifacts(out, config, metrics)
+    save_training_artifacts(out, config, metrics, strategy_summary=strategy_summary)
 
     return metrics
 

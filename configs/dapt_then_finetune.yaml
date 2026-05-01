@@ -1,0 +1,8 @@
+# DAPT-then-finetune config — domain-adaptive pre-training followed by supervised fine-tuning.
+#
+# NOTE: DAPT strategy is not yet implemented. This config is a placeholder.
+# Support will be added in a future iteration once DAPT pre-training pipeline is complete.
+
+strategy:
+  name: "dapt_then_finetune"
+  # dapt_checkpoint: "artifacts/dapt/checkpoint"  # path to DAPT-adapted model checkpoint

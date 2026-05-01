@@ -1,6 +1,7 @@
 """Tests for scripts/train.py orchestration logic.
 
-Covers load_label_mapping, save_training_artifacts, and run_training.
+Covers load_label_mapping, save_training_artifacts, and run_training,
+including integration with training strategies.
 No real model downloads or HF Trainer runs are performed.
 """
 
@@ -180,10 +181,20 @@ def test_run_training_smoke_with_monkeypatch(
     fake_trainer.evaluate = MagicMock(return_value={"eval_accuracy": 1.0, "eval_f1_macro": 1.0})
     fake_trainer.save_model = MagicMock()
 
+    fake_strategy_summary = {
+        "strategy": "full_finetune",
+        "trainable_params": 10,
+        "total_params": 100,
+        "trainable_ratio": 0.1,
+    }
+
     monkeypatch.setattr("scripts.train.build_tokenizer", lambda *a, **kw: fake_tokenizer)
     monkeypatch.setattr("scripts.train.tokenize_dataframe", lambda *a, **kw: fake_dataset)
     monkeypatch.setattr("scripts.train.build_sequence_classifier", lambda *a, **kw: MagicMock())
     monkeypatch.setattr("scripts.train.build_trainer", lambda *a, **kw: fake_trainer)
+    monkeypatch.setattr(
+        "scripts.train.apply_training_strategy", lambda *a, **kw: fake_strategy_summary
+    )
 
     metrics = run_training(config)
 
@@ -203,3 +214,135 @@ def test_run_training_smoke_with_monkeypatch(
     assert (output_dir / "train_metrics.json").exists()
     assert (output_dir / "training_config.yaml").exists()
     assert (output_dir / "label_mapping.json").exists()
+    assert (output_dir / "strategy_summary.json").exists()
+
+
+# ---------------------------------------------------------------------------
+# run_training — strategy integration
+# ---------------------------------------------------------------------------
+
+
+def _make_strategy_patches(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    fake_apply: Any,
+) -> tuple[MagicMock, Path]:
+    """Patch all HF objects and apply_training_strategy; return (trainer, output_dir)."""
+    config = _make_config(tmp_path)
+    output_dir = Path(config["training"]["output_dir"])
+
+    fake_tokenizer = MagicMock()
+    fake_tokenizer.save_pretrained = MagicMock()
+    fake_dataset = [{"input_ids": [1, 2], "attention_mask": [1, 1], "labels": 0}]
+    fake_trainer = MagicMock()
+    fake_trainer.train = MagicMock()
+    fake_trainer.evaluate = MagicMock(return_value={"eval_accuracy": 1.0, "eval_f1_macro": 1.0})
+    fake_trainer.save_model = MagicMock()
+
+    monkeypatch.setattr("scripts.train.build_tokenizer", lambda *a, **kw: fake_tokenizer)
+    monkeypatch.setattr("scripts.train.tokenize_dataframe", lambda *a, **kw: fake_dataset)
+    monkeypatch.setattr("scripts.train.build_sequence_classifier", lambda *a, **kw: MagicMock())
+    monkeypatch.setattr("scripts.train.build_trainer", lambda *a, **kw: fake_trainer)
+    monkeypatch.setattr("scripts.train.apply_training_strategy", fake_apply)
+
+    return config, output_dir
+
+
+def test_run_training_applies_strategy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """apply_training_strategy is called with the strategy config; summary is persisted."""
+    captured: dict[str, Any] = {}
+
+    def fake_apply(model: Any, strategy_config: Any = None) -> dict[str, Any]:
+        captured["strategy_config"] = strategy_config
+        return {
+            "strategy": "frozen_encoder",
+            "trainable_params": 10,
+            "total_params": 100,
+            "trainable_ratio": 0.1,
+        }
+
+    config, output_dir = _make_strategy_patches(monkeypatch, tmp_path, fake_apply)
+    config["strategy"] = {"name": "frozen_encoder"}
+
+    metrics = run_training(config)
+
+    # apply_training_strategy was called with correct strategy config
+    assert "strategy_config" in captured, "apply_training_strategy was not called"
+    assert captured["strategy_config"] == {"name": "frozen_encoder"}
+
+    # run_training returned successfully
+    assert metrics["eval_accuracy"] == 1.0
+
+    # strategy_summary.json was created with the correct content
+    summary_path = output_dir / "strategy_summary.json"
+    assert summary_path.exists(), "strategy_summary.json should be created"
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    assert summary["strategy"] == "frozen_encoder"
+
+
+def test_run_training_defaults_to_full_finetune_when_strategy_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """When config has no 'strategy' key, apply_training_strategy receives None."""
+    captured: dict[str, Any] = {}
+
+    def fake_apply(model: Any, strategy_config: Any = None) -> dict[str, Any]:
+        captured["strategy_config"] = strategy_config
+        return {
+            "strategy": "full_finetune",
+            "trainable_params": 10,
+            "total_params": 100,
+            "trainable_ratio": 0.1,
+        }
+
+    config, output_dir = _make_strategy_patches(monkeypatch, tmp_path, fake_apply)
+    # No "strategy" key in config — full_finetune default path
+
+    metrics = run_training(config)
+
+    # apply_training_strategy was called with None
+    assert "strategy_config" in captured, "apply_training_strategy was not called"
+    assert captured["strategy_config"] is None
+
+    # run_training did not crash
+    assert metrics["eval_accuracy"] == 1.0
+
+    # strategy_summary.json was created with full_finetune strategy
+    summary_path = output_dir / "strategy_summary.json"
+    assert summary_path.exists(), "strategy_summary.json should be created"
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    assert summary["strategy"] == "full_finetune"
+
+
+# ---------------------------------------------------------------------------
+# save_training_artifacts — strategy_summary parameter
+# ---------------------------------------------------------------------------
+
+
+def test_save_training_artifacts_saves_strategy_summary(tmp_path: Path) -> None:
+    """strategy_summary.json is written when strategy_summary is provided."""
+    label_mapping_src = tmp_path / "label_mapping.json"
+    label_mapping_src.write_text(json.dumps({"sport": 0, "tech": 1}), encoding="utf-8")
+
+    output_dir = tmp_path / "artifacts"
+    config: dict[str, Any] = {
+        "model": {"name": "distilbert-base-uncased"},
+        "data": {"label_mapping_path": str(label_mapping_src)},
+    }
+    metrics = {"eval_accuracy": 0.9}
+    strategy_summary: dict[str, Any] = {
+        "strategy": "frozen_encoder",
+        "trainable_params": 10,
+        "total_params": 100,
+        "trainable_ratio": 0.1,
+    }
+
+    save_training_artifacts(output_dir, config, metrics, strategy_summary=strategy_summary)
+
+    assert (output_dir / "train_metrics.json").exists(), "train_metrics.json should be created"
+    assert (output_dir / "training_config.yaml").exists(), "training_config.yaml should be created"
+
+    summary_path = output_dir / "strategy_summary.json"
+    assert summary_path.exists(), "strategy_summary.json should be created"
+    saved_summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    assert saved_summary["strategy"] == "frozen_encoder"

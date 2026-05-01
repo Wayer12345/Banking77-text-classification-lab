@@ -1,5 +1,8 @@
 # Full fine-tuning config — all transformer layers are updated during training.
 
+strategy:
+  name: "full_finetune"
+
 model:
   name: "distilbert-base-uncased"
   max_length: 512 # max token length passed to the tokenizer
