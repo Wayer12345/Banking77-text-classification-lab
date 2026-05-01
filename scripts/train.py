@@ -196,7 +196,7 @@ def run_training(config: dict[str, Any]) -> dict[str, float]:
     )
 
     # --- Training strategy ---
-    strategy_summary = apply_training_strategy(
+    model, strategy_summary = apply_training_strategy(
         model=model,
         strategy_config=config.get("strategy"),
     )

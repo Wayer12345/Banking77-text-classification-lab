@@ -1,11 +1,83 @@
 # LoRA config — parameter-efficient fine-tuning via low-rank adapter layers.
 #
-# NOTE: LoRA strategy is not yet implemented. This config is a placeholder.
-# Support will be added in a future iteration once PEFT integration is complete.
+# LoRA freezes the base model and injects trainable rank-decomposition matrices
+# into the attention projections. This reduces the number of trainable parameters
+# dramatically while maintaining competitive accuracy.
+#
+# Usage:
+#   python scripts/train.py --config configs/lora.yaml
+
+project:
+  name: "BBC-news-classification-lab"
+  version: "0.1.0"
+  random_seed: 42
+
+model:
+  name: "distilbert-base-uncased"
+  max_length: 512
+
+data:
+  train_path: "data/processed/train.csv"
+  val_path: "data/processed/val.csv"
+  test_path: "data/processed/test.csv"
+  label_mapping_path: "data/processed/label_mapping.json"
+  text_column: "text"
+  label_column: "category"
+  label_id_column: "label_id"
+
+training:
+  output_dir: "artifacts/models/lora"
+  learning_rate: 0.00005 # 5e-5; LoRA tolerates higher LR than full fine-tune
+  per_device_train_batch_size: 16
+  per_device_eval_batch_size: 16
+  num_train_epochs: 3
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  logging_steps: 50
+  save_total_limit: 2
 
 strategy:
   name: "lora"
-  # lora_r: 16           # rank of LoRA decomposition
-  # lora_alpha: 32       # scaling factor
-  # lora_dropout: 0.1
-  # target_modules: ["q_lin", "v_lin"]  # DistilBERT attention projection layers
+  r: 8 # rank of the LoRA decomposition
+  lora_alpha: 16 # scaling factor (effective scale = lora_alpha / r = 2.0)
+  lora_dropout: 0.1 # dropout applied inside LoRA layers
+  target_modules: # DistilBERT attention projection layers to adapt
+    - q_lin
+    - v_lin
+  bias: "none" # "none" | "all" | "lora_only"
+  task_type: "SEQ_CLS"
+
+evaluation:
+  model_dir: "artifacts/models/lora"
+  report_dir: "artifacts/reports/lora"
+  per_device_eval_batch_size: 16
+
+calibration:
+  model_dir: "artifacts/models/lora"
+  calibrator_dir: "artifacts/calibrators/lora"
+  report_dir: "artifacts/reports/lora"
+  n_bins: 15
+  per_device_eval_batch_size: 16
+
+inference:
+  model_dir: "artifacts/models/lora"
+  label_mapping_path: "artifacts/models/lora/label_mapping.json"
+  temperature_path: "artifacts/calibrators/lora/temperature.json"
+  abstention_threshold: 0.5
+  max_length: 512
+
+robustness:
+  report_dir: "artifacts/reports/lora/robustness"
+  noise_types:
+    - clean
+    - typos
+    - word_dropout
+    - truncate
+    - remove_punctuation
+  random_seed: 42
+  typo_probability: 0.05
+  dropout_probability: 0.1
+  max_words: 50
+
+logging:
+  level: "INFO"

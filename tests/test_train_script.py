@@ -193,7 +193,8 @@ def test_run_training_smoke_with_monkeypatch(
     monkeypatch.setattr("scripts.train.build_sequence_classifier", lambda *a, **kw: MagicMock())
     monkeypatch.setattr("scripts.train.build_trainer", lambda *a, **kw: fake_trainer)
     monkeypatch.setattr(
-        "scripts.train.apply_training_strategy", lambda *a, **kw: fake_strategy_summary
+        "scripts.train.apply_training_strategy",
+        lambda *a, **kw: (MagicMock(), fake_strategy_summary),
     )
 
     metrics = run_training(config)
@@ -252,9 +253,9 @@ def test_run_training_applies_strategy(tmp_path: Path, monkeypatch: pytest.Monke
     """apply_training_strategy is called with the strategy config; summary is persisted."""
     captured: dict[str, Any] = {}
 
-    def fake_apply(model: Any, strategy_config: Any = None) -> dict[str, Any]:
+    def fake_apply(model: Any, strategy_config: Any = None) -> tuple[Any, dict[str, Any]]:
         captured["strategy_config"] = strategy_config
-        return {
+        return model, {
             "strategy": "frozen_encoder",
             "trainable_params": 10,
             "total_params": 100,
@@ -286,9 +287,9 @@ def test_run_training_defaults_to_full_finetune_when_strategy_missing(
     """When config has no 'strategy' key, apply_training_strategy receives None."""
     captured: dict[str, Any] = {}
 
-    def fake_apply(model: Any, strategy_config: Any = None) -> dict[str, Any]:
+    def fake_apply(model: Any, strategy_config: Any = None) -> tuple[Any, dict[str, Any]]:
         captured["strategy_config"] = strategy_config
-        return {
+        return model, {
             "strategy": "full_finetune",
             "trainable_params": 10,
             "total_params": 100,
@@ -312,6 +313,59 @@ def test_run_training_defaults_to_full_finetune_when_strategy_missing(
     assert summary_path.exists(), "strategy_summary.json should be created"
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     assert summary["strategy"] == "full_finetune"
+
+
+# ---------------------------------------------------------------------------
+# save_training_artifacts — strategy_summary parameter
+# ---------------------------------------------------------------------------
+
+
+def test_run_training_uses_model_returned_by_strategy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """build_trainer receives the model object returned by apply_training_strategy, not the original."""
+    original_model = object()
+    strategy_model = object()
+    captured: dict[str, Any] = {}
+
+    config = _make_config(tmp_path)
+
+    fake_tokenizer = MagicMock()
+    fake_tokenizer.save_pretrained = MagicMock()
+    fake_dataset = [{"input_ids": [1, 2], "attention_mask": [1, 1], "labels": 0}]
+    fake_trainer = MagicMock()
+    fake_trainer.train = MagicMock()
+    fake_trainer.evaluate = MagicMock(return_value={"eval_accuracy": 1.0, "eval_f1_macro": 1.0})
+    fake_trainer.save_model = MagicMock()
+
+    fake_strategy_summary = {
+        "strategy": "lora",
+        "trainable_params": 10,
+        "total_params": 100,
+        "trainable_ratio": 0.1,
+    }
+
+    def fake_build_trainer(model, **kwargs):  # type: ignore[no-untyped-def]
+        captured["trainer_model"] = model
+        return fake_trainer
+
+    monkeypatch.setattr("scripts.train.build_tokenizer", lambda *a, **kw: fake_tokenizer)
+    monkeypatch.setattr("scripts.train.tokenize_dataframe", lambda *a, **kw: fake_dataset)
+    monkeypatch.setattr(
+        "scripts.train.build_sequence_classifier", lambda *a, **kw: original_model
+    )
+    monkeypatch.setattr("scripts.train.build_trainer", fake_build_trainer)
+    monkeypatch.setattr(
+        "scripts.train.apply_training_strategy",
+        lambda *a, **kw: (strategy_model, fake_strategy_summary),
+    )
+
+    run_training(config)
+
+    assert captured["trainer_model"] is strategy_model, (
+        "build_trainer should receive the model returned by apply_training_strategy"
+    )
+    assert captured["trainer_model"] is not original_model
 
 
 # ---------------------------------------------------------------------------

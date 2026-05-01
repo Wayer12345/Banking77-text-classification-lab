@@ -1,4 +1,4 @@
-"""Apply transfer learning strategies (freeze/unfreeze) to a Hugging Face classification model.
+"""Apply transfer learning strategies (freeze/unfreeze, LoRA) to a Hugging Face classification model.
 
 Sits between model creation (models/factory.py) and the Trainer. Does not train,
 load configs, or perform any I/O.
@@ -16,11 +16,13 @@ from transferlab.models.freezing import (
     unfreeze_all_parameters,
     unfreeze_last_n_transformer_layers,
 )
+from transferlab.models.lora import apply_lora, get_lora_trainable_summary, validate_lora_config
 
 _SUPPORTED_STRATEGIES: list[str] = [
     "full_finetune",
     "frozen_encoder",
     "last_n_layers",
+    "lora",
 ]
 
 
@@ -76,34 +78,96 @@ def validate_strategy_config(
             )
         validated["n_layers"] = n_layers
 
+    if name == "lora":
+        lora_fields = {
+            k: v for k, v in strategy_config.items() if k != "name"
+        }
+        lora_validated = validate_lora_config(lora_fields if lora_fields else None)
+        validated = {"name": name, **lora_validated}
+
     return validated
 
 
 def apply_training_strategy(
     model: nn.Module,
     strategy_config: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Apply a transfer learning strategy to model by freezing or unfreezing parameters.
+) -> tuple[Any, dict[str, Any]]:
+    """Apply a transfer learning strategy to model by freezing, unfreezing, or adding LoRA adapters.
+
+    For all non-LoRA strategies the same model object is returned (mutations are in-place).
+    For the LoRA strategy a new PEFT-wrapped model object is returned.
 
     Args:
         model: An already-created Hugging Face AutoModelForSequenceClassification.
         strategy_config: Strategy section from the YAML config (or None for full_finetune).
 
     Returns:
-        Summary dict with keys: strategy, trainable_params, total_params, trainable_ratio.
+        A tuple of (model, summary_dict) where:
+        - model is the (possibly new) model to pass to the Trainer.
+        - summary_dict has keys: strategy, trainable_params, total_params, trainable_ratio.
+          For LoRA it also contains: r, lora_alpha, lora_dropout, target_modules, bias, task_type.
     """
     config = validate_strategy_config(strategy_config)
     strategy_name: str = config["name"]
 
     if strategy_name == "full_finetune":
         unfreeze_all_parameters(model)
+        param_summary = get_parameter_trainability_summary(model)
+        summary: dict[str, Any] = {
+            "strategy": strategy_name,
+            "trainable_params": param_summary["trainable_params"],
+            "total_params": param_summary["total_params"],
+            "trainable_ratio": param_summary["trainable_ratio"],
+        }
+        return model, summary
 
     elif strategy_name == "frozen_encoder":
         freeze_base_model(model)
+        param_summary = get_parameter_trainability_summary(model)
+        summary = {
+            "strategy": strategy_name,
+            "trainable_params": param_summary["trainable_params"],
+            "total_params": param_summary["total_params"],
+            "trainable_ratio": param_summary["trainable_ratio"],
+        }
+        return model, summary
 
     elif strategy_name == "last_n_layers":
         n_layers: int = config["n_layers"]
         unfreeze_last_n_transformer_layers(model, n_layers)
+        param_summary = get_parameter_trainability_summary(model)
+        summary = {
+            "strategy": strategy_name,
+            "trainable_params": param_summary["trainable_params"],
+            "total_params": param_summary["total_params"],
+            "trainable_ratio": param_summary["trainable_ratio"],
+        }
+        return model, summary
+
+    elif strategy_name == "lora":
+        peft_model = apply_lora(
+            model=model,
+            r=config["r"],
+            lora_alpha=config["lora_alpha"],
+            lora_dropout=config["lora_dropout"],
+            target_modules=config["target_modules"],
+            bias=config["bias"],
+            task_type=config["task_type"],
+        )
+        lora_summary = get_lora_trainable_summary(peft_model)
+        summary = {
+            "strategy": strategy_name,
+            "trainable_params": lora_summary["trainable_params"],
+            "total_params": lora_summary["total_params"],
+            "trainable_ratio": lora_summary["trainable_ratio"],
+            "r": config["r"],
+            "lora_alpha": config["lora_alpha"],
+            "lora_dropout": config["lora_dropout"],
+            "target_modules": config["target_modules"],
+            "bias": config["bias"],
+            "task_type": config["task_type"],
+        }
+        return peft_model, summary
 
     else:
         # Unreachable after validate_strategy_config, but kept for safety.
@@ -111,11 +175,3 @@ def apply_training_strategy(
             f"Unknown strategy '{strategy_name}'. "
             f"Supported strategies: {_SUPPORTED_STRATEGIES}."
         )
-
-    param_summary = get_parameter_trainability_summary(model)
-    return {
-        "strategy": strategy_name,
-        "trainable_params": param_summary["trainable_params"],
-        "total_params": param_summary["total_params"],
-        "trainable_ratio": param_summary["trainable_ratio"],
-    }
