@@ -223,15 +223,16 @@ def test_run_evaluation_smoke_with_monkeypatch(
         def predict(self, dataset: Any) -> Any:
             return fake_prediction_output
 
+    # HF classes are imported inside transferlab.inference.loader, so patch there.
     monkeypatch.setattr(
-        "scripts.evaluate.AutoTokenizer.from_pretrained",
+        "transferlab.inference.loader.AutoTokenizer.from_pretrained",
         lambda *a, **kw: fake_tokenizer,
     )
     monkeypatch.setattr(
-        "scripts.evaluate.AutoModelForSequenceClassification.from_pretrained",
+        "transferlab.inference.loader.AutoModelForSequenceClassification.from_pretrained",
         lambda *a, **kw: fake_model,
     )
-    monkeypatch.setattr("scripts.evaluate.Trainer", FakeTrainer)
+    monkeypatch.setattr("transferlab.inference.loader.Trainer", FakeTrainer)
     monkeypatch.setattr(
         "scripts.evaluate.tokenize_dataframe",
         lambda **kw: fake_dataset,

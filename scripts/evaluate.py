@@ -17,26 +17,15 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from sklearn.metrics import classification_report as sk_classification_report
-from transformers import (
-    AutoModelForSequenceClassification,
-    AutoTokenizer,
-    DataCollatorWithPadding,
-    Trainer,
-    TrainingArguments,
-)
 
 from transferlab.data.tokenization import tokenize_dataframe
 from transferlab.evaluation.metrics import compute_classification_metrics
+from transferlab.inference.loader import build_inference_trainer, load_model
 from transferlab.utils.config import get_required, load_yaml_config
 from transferlab.utils.io import read_json, write_json
 from transferlab.utils.logging import setup_logging
 
 logger = logging.getLogger(__name__)
-
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 
 def load_label_mapping(path: str | Path) -> dict[str, int]:
@@ -78,9 +67,7 @@ def load_label_mapping(path: str | Path) -> dict[str, int]:
     ids = sorted(label2id.values())
     expected = list(range(len(ids)))
     if ids != expected:
-        raise ValueError(
-            f"Label ids must be contiguous from 0 to {len(ids) - 1}, got: {ids}."
-        )
+        raise ValueError(f"Label ids must be contiguous from 0 to {len(ids) - 1}, got: {ids}.")
 
     return label2id
 
@@ -117,11 +104,6 @@ def save_evaluation_artifacts(
     logger.info("Classification report saved → %s", report_path)
 
 
-# ---------------------------------------------------------------------------
-# Core evaluation pipeline
-# ---------------------------------------------------------------------------
-
-
 def run_evaluation(config: dict[str, Any]) -> dict[str, float]:
     """Execute the full offline evaluation pipeline.
 
@@ -148,12 +130,8 @@ def run_evaluation(config: dict[str, Any]) -> dict[str, float]:
     label_mapping_path = Path(get_required(config, "data.label_mapping_path"))
 
     eval_cfg: dict[str, Any] = config.get("evaluation", {})
-    model_dir = Path(
-        eval_cfg.get("model_dir") or get_required(config, "training.output_dir")
-    )
-    report_dir = Path(
-        eval_cfg.get("report_dir", "artifacts/reports/default")
-    )
+    model_dir = Path(eval_cfg.get("model_dir") or get_required(config, "training.output_dir"))
+    report_dir = Path(eval_cfg.get("report_dir", "artifacts/reports/default"))
     per_device_eval_batch_size: int = int(eval_cfg.get("per_device_eval_batch_size", 16))
 
     logger.info("Model dir: %s", model_dir)
@@ -173,13 +151,8 @@ def run_evaluation(config: dict[str, Any]) -> dict[str, float]:
     num_labels = len(label2id)
     logger.info("Label mapping (%d classes): %s", num_labels, label2id)
 
-    # --- Tokenizer — prefer saved tokenizer inside model_dir ---
-    logger.info("Loading tokenizer from: %s", model_dir)
-    tokenizer = AutoTokenizer.from_pretrained(str(model_dir))
-
-    # --- Model ---
-    logger.info("Loading model from: %s", model_dir)
-    model = AutoModelForSequenceClassification.from_pretrained(str(model_dir))
+    # --- Model + tokenizer ---
+    model, tokenizer = load_model(model_dir)
 
     # --- Test data ---
     test_df = pd.read_csv(test_path)
@@ -195,15 +168,11 @@ def run_evaluation(config: dict[str, Any]) -> dict[str, float]:
     logger.info("Tokenization complete: %d samples.", len(tokenized_test))
 
     # --- Predict ---
-    # DataCollatorWithPadding is required: tokenize_dataframe uses padding=False,
-    # so sequences have variable lengths that must be padded per-batch.
-    trainer = Trainer(
+    trainer = build_inference_trainer(
         model=model,
-        args=_make_eval_training_args(
-            output_dir=str(report_dir),
-            per_device_eval_batch_size=per_device_eval_batch_size,
-        ),
-        data_collator=DataCollatorWithPadding(tokenizer=tokenizer),
+        tokenizer=tokenizer,
+        output_dir=report_dir,
+        per_device_eval_batch_size=per_device_eval_batch_size,
     )
     prediction_output = trainer.predict(tokenized_test)
 
@@ -257,22 +226,6 @@ def run_evaluation(config: dict[str, Any]) -> dict[str, float]:
     return metrics
 
 
-# ---------------------------------------------------------------------------
-# Private helpers
-# ---------------------------------------------------------------------------
-
-
-def _make_eval_training_args(output_dir: str, per_device_eval_batch_size: int) -> TrainingArguments:
-    """Build a minimal TrainingArguments suitable for inference-only Trainer."""
-    return TrainingArguments(
-        output_dir=output_dir,
-        per_device_eval_batch_size=per_device_eval_batch_size,
-        report_to="none",
-        log_level="error",
-        disable_tqdm=False,
-    )
-
-
 def _build_predictions_df(
     test_df: pd.DataFrame,
     labels: np.ndarray,
@@ -295,11 +248,6 @@ def _build_predictions_df(
             "correct": (labels == predictions).tolist(),
         }
     )
-
-
-# ---------------------------------------------------------------------------
-# Entry point
-# ---------------------------------------------------------------------------
 
 
 def main() -> None:

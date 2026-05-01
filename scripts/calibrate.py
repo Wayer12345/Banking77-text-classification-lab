@@ -17,17 +17,11 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from transformers import (
-    AutoModelForSequenceClassification,
-    AutoTokenizer,
-    DataCollatorWithPadding,
-    Trainer,
-    TrainingArguments,
-)
 
 from transferlab.calibration.ece import compute_calibration_bins, softmax
 from transferlab.calibration.temperature_scaling import apply_temperature, calibrate_logits
 from transferlab.data.tokenization import tokenize_dataframe
+from transferlab.inference.loader import build_inference_trainer, load_model
 from transferlab.utils.config import get_required, load_yaml_config
 from transferlab.utils.io import write_json
 from transferlab.utils.logging import setup_logging
@@ -142,11 +136,7 @@ def run_calibration(config: dict[str, Any]) -> dict[str, Any]:
         raise ValueError(f"n_bins must be positive, got {n_bins}.")
 
     # --- Load tokenizer and model ---
-    logger.info("Loading tokenizer from: %s", model_dir)
-    tokenizer = AutoTokenizer.from_pretrained(str(model_dir))
-
-    logger.info("Loading model from: %s", model_dir)
-    model = AutoModelForSequenceClassification.from_pretrained(str(model_dir))
+    model, tokenizer = load_model(model_dir)
 
     # --- Load validation data ---
     val_df = pd.read_csv(val_path)
@@ -163,19 +153,12 @@ def run_calibration(config: dict[str, Any]) -> dict[str, Any]:
     logger.info("Tokenization complete: %d samples.", len(tokenized_val))
 
     # --- Predict logits ---
-    # DataCollatorWithPadding is required because tokenize_dataframe uses
-    # padding=False; sequences need to be padded per batch at prediction time.
     tmp_dir = report_dir / "calibration_tmp"
-    trainer = Trainer(
+    trainer = build_inference_trainer(
         model=model,
-        args=TrainingArguments(
-            output_dir=str(tmp_dir),
-            per_device_eval_batch_size=per_device_eval_batch_size,
-            report_to="none",
-            log_level="error",
-            disable_tqdm=False,
-        ),
-        data_collator=DataCollatorWithPadding(tokenizer=tokenizer),
+        tokenizer=tokenizer,
+        output_dir=tmp_dir,
+        per_device_eval_batch_size=per_device_eval_batch_size,
     )
     prediction_output = trainer.predict(tokenized_val)
 

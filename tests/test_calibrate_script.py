@@ -74,19 +74,20 @@ class _FakeTrainer:
 
 def _apply_smoke_patches(monkeypatch: pytest.MonkeyPatch) -> None:
     """Patch all heavy dependencies for smoke tests."""
+    # HF classes are imported inside transferlab.inference.loader, so patch there.
     monkeypatch.setattr(
-        "scripts.calibrate.AutoTokenizer.from_pretrained",
+        "transferlab.inference.loader.AutoTokenizer.from_pretrained",
         lambda *args, **kwargs: object(),
     )
     monkeypatch.setattr(
-        "scripts.calibrate.AutoModelForSequenceClassification.from_pretrained",
+        "transferlab.inference.loader.AutoModelForSequenceClassification.from_pretrained",
         lambda *args, **kwargs: object(),
     )
     monkeypatch.setattr(
         "scripts.calibrate.tokenize_dataframe",
         lambda **kwargs: [],
     )
-    monkeypatch.setattr("scripts.calibrate.Trainer", _FakeTrainer)
+    monkeypatch.setattr("transferlab.inference.loader.Trainer", _FakeTrainer)
 
 
 # ---------------------------------------------------------------------------
