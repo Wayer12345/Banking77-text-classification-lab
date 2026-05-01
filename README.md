@@ -17,8 +17,8 @@ This project benchmarks multiple transfer learning approaches on the [BBC News d
 ## Quick Start
 
 ```bash
-# Install dependencies
-pip install -e ".[dev]"
+# Create venv and install all dependencies (always use this, not pip install directly)
+make install
 
 # Prepare data
 make prepare
@@ -32,6 +32,10 @@ make evaluate CFG=configs/full_finetune.yaml
 # Serve
 make serve CFG=configs/full_finetune.yaml
 ```
+
+> **Note:** Always use `make install` instead of `pip install -e ".[dev]"` directly.
+> On Python 3.12, a plain editable install creates a `.pth` file that Python silently skips,
+> making `transferlab` unimportable. `make install` passes the correct flag automatically.
 
 ## Results
 
