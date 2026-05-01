@@ -55,7 +55,7 @@ class _FakeModel:
 
 
 def _patch_transformers(monkeypatch, fake_model: _FakeModel | None = None) -> None:
-    """Replace AutoTokenizer and AutoModelForSequenceClassification with fakes."""
+    """Replace AutoTokenizer and load_sequence_classifier with fakes."""
     tok = _FakeTokenizer()
     mdl = fake_model or _FakeModel()
     monkeypatch.setattr(
@@ -63,7 +63,7 @@ def _patch_transformers(monkeypatch, fake_model: _FakeModel | None = None) -> No
         lambda *args, **kwargs: tok,
     )
     monkeypatch.setattr(
-        "transferlab.inference.predictor.AutoModelForSequenceClassification.from_pretrained",
+        "transferlab.inference.predictor.load_sequence_classifier",
         lambda *args, **kwargs: mdl,
     )
 

@@ -325,7 +325,8 @@ def test_run_training_uses_model_returned_by_strategy(
 ) -> None:
     """build_trainer receives the model object returned by apply_training_strategy, not the original."""
     original_model = object()
-    strategy_model = object()
+    # Use MagicMock so model.config.save_pretrained() doesn't raise AttributeError.
+    strategy_model = MagicMock()
     captured: dict[str, Any] = {}
 
     config = _make_config(tmp_path)
@@ -351,9 +352,7 @@ def test_run_training_uses_model_returned_by_strategy(
 
     monkeypatch.setattr("scripts.train.build_tokenizer", lambda *a, **kw: fake_tokenizer)
     monkeypatch.setattr("scripts.train.tokenize_dataframe", lambda *a, **kw: fake_dataset)
-    monkeypatch.setattr(
-        "scripts.train.build_sequence_classifier", lambda *a, **kw: original_model
-    )
+    monkeypatch.setattr("scripts.train.build_sequence_classifier", lambda *a, **kw: original_model)
     monkeypatch.setattr("scripts.train.build_trainer", fake_build_trainer)
     monkeypatch.setattr(
         "scripts.train.apply_training_strategy",

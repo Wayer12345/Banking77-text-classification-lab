@@ -14,6 +14,11 @@ from transformers import PreTrainedModel
 
 _DISTILBERT_DEFAULT_TARGET_MODULES: list[str] = ["q_lin", "v_lin"]
 
+# Classification head modules that must be saved alongside the LoRA adapter.
+# Without this, loading adapter_config.json via AutoPeftModel will reinitialise
+# the head from the base model's random weights, producing garbage predictions.
+_DISTILBERT_MODULES_TO_SAVE: list[str] = ["pre_classifier", "classifier"]
+
 _VALID_BIAS_VALUES: frozenset[str] = frozenset({"none", "all", "lora_only"})
 
 _TASK_TYPE_MAP: dict[str, TaskType] = {
@@ -77,6 +82,7 @@ def apply_lora(
         lora_alpha=lora_alpha,
         lora_dropout=lora_dropout,
         target_modules=resolved_modules,
+        modules_to_save=list(_DISTILBERT_MODULES_TO_SAVE),
         bias=cast(Literal["none", "all", "lora_only"], bias),
         task_type=_TASK_TYPE_MAP[task_type],
     )

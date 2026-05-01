@@ -43,21 +43,16 @@ def validate_strategy_config(
         return {"name": "full_finetune"}
 
     if not isinstance(strategy_config, dict):
-        raise ValueError(
-            f"strategy_config must be a dict, got {type(strategy_config).__name__}."
-        )
+        raise ValueError(f"strategy_config must be a dict, got {type(strategy_config).__name__}.")
 
     name = strategy_config.get("name", "full_finetune")
     if not isinstance(name, str):
-        raise ValueError(
-            f"strategy_config['name'] must be a string, got {type(name).__name__}."
-        )
+        raise ValueError(f"strategy_config['name'] must be a string, got {type(name).__name__}.")
 
     name = name.lower().strip()
     if name not in _SUPPORTED_STRATEGIES:
         raise ValueError(
-            f"Unknown strategy '{name}'. "
-            f"Supported strategies: {_SUPPORTED_STRATEGIES}."
+            f"Unknown strategy '{name}'. Supported strategies: {_SUPPORTED_STRATEGIES}."
         )
 
     validated: dict[str, Any] = {**strategy_config, "name": name}
@@ -73,15 +68,11 @@ def validate_strategy_config(
                 f"strategy_config['n_layers'] must be an int, got {type(n_layers).__name__}."
             )
         if n_layers < 0:
-            raise ValueError(
-                f"strategy_config['n_layers'] must be >= 0, got {n_layers}."
-            )
+            raise ValueError(f"strategy_config['n_layers'] must be >= 0, got {n_layers}.")
         validated["n_layers"] = n_layers
 
     if name == "lora":
-        lora_fields = {
-            k: v for k, v in strategy_config.items() if k != "name"
-        }
+        lora_fields = {k: v for k, v in strategy_config.items() if k != "name"}
         lora_validated = validate_lora_config(lora_fields if lora_fields else None)
         validated = {"name": name, **lora_validated}
 
@@ -172,6 +163,5 @@ def apply_training_strategy(
     else:
         # Unreachable after validate_strategy_config, but kept for safety.
         raise ValueError(
-            f"Unknown strategy '{strategy_name}'. "
-            f"Supported strategies: {_SUPPORTED_STRATEGIES}."
+            f"Unknown strategy '{strategy_name}'. Supported strategies: {_SUPPORTED_STRATEGIES}."
         )

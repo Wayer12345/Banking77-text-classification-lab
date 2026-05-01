@@ -12,10 +12,11 @@ from typing import Any
 
 import numpy as np
 import torch
-from transformers import AutoModelForSequenceClassification, AutoTokenizer
+from transformers import AutoTokenizer
 
 from transferlab.calibration.temperature_scaling import apply_temperature
 from transferlab.inference.abstention import predict_with_abstention
+from transferlab.inference.loader import load_sequence_classifier
 from transferlab.utils.device import select_device
 from transferlab.utils.io import read_json
 
@@ -66,7 +67,7 @@ class Predictor:
         self.max_length = max_length
 
         self.tokenizer = AutoTokenizer.from_pretrained(self.model_dir)
-        self.model = AutoModelForSequenceClassification.from_pretrained(self.model_dir)
+        self.model = load_sequence_classifier(self.model_dir)
         self.model.eval()
 
         self.device = select_device(device)

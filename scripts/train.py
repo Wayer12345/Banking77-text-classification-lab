@@ -242,6 +242,13 @@ def run_training(config: dict[str, Any]) -> dict[str, float]:
     out = Path(output_dir)
     trainer.save_model(str(out))
     logger.info("Model saved → %s", out)
+
+    # PEFT's save_pretrained only writes adapter files; config.json is omitted.
+    # Saving it explicitly ensures load_sequence_classifier can reconstruct the
+    # correct base model (num_labels, id2label, label2id) when reloading the adapter.
+    model.config.save_pretrained(str(out))
+    logger.info("Model config saved → %s", out / "config.json")
+
     tokenizer.save_pretrained(str(out))
     logger.info("Tokenizer saved → %s", out)
 
