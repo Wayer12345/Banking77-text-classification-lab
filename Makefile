@@ -1,7 +1,9 @@
 # Makefile — TransferLab project commands
 # Run all commands from the project root with the venv activated.
 
-PYTHON     := .venv/bin/python
+# PYTHONPATH is set explicitly so src/ is always visible regardless of
+# whether the editable install .pth file was processed by Python.
+PYTHON     := PYTHONPATH=$(CURDIR)/src .venv/bin/python
 PIP        := .venv/bin/pip
 VENV_DIR   := .venv
 
@@ -12,11 +14,14 @@ VENV_DIR   := .venv
 venv:
 	python3 -m venv $(VENV_DIR)
 
-# editable_mode=compat forces setuptools to use easy-install.pth instead of
-# __editable__*.pth, which Python 3.12 silently skips (hidden .pth rule).
+# After creating the venv we patch its activate script so that sourcing it
+# also puts src/ on PYTHONPATH. The guard (grep) makes the step idempotent.
 install: venv
 	$(PIP) install --upgrade pip setuptools wheel
-	$(PIP) install -e ".[dev]" --config-settings editable_mode=compat
+	$(PIP) install -e ".[dev]"
+	@grep -qF 'transferlab-src' $(VENV_DIR)/bin/activate || \
+		echo 'export PYTHONPATH="$$(dirname "$$VIRTUAL_ENV")/src:$$PYTHONPATH"  # transferlab-src' \
+		>> $(VENV_DIR)/bin/activate
 
 ## ── Pipeline ────────────────────────────────────────────────────────────────────
 
