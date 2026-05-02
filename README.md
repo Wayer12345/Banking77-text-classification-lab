@@ -363,7 +363,6 @@ BBC-news-classification-lab/
 │
 └── docs/
     ├── high-level project design-document.docx
-    ├── PROJECT_STRUCTURE.md
     ├── step-by-step project implementation.docx
     └── technical tools and specifics.docx
 ```
