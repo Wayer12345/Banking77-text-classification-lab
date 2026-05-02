@@ -1,0 +1,38 @@
+# docker-compose.example.yml
+#
+# Example Compose file for running the TransferLab inference API.
+# Copy or rename to docker-compose.yml and adjust volume paths as needed.
+#
+# Prerequisites:
+#   - Trained model present in ./artifacts/models/
+#   - Calibrator present in ./artifacts/calibrators/  (if temperature scaling is used)
+#   - Config points to correct artifact paths
+#
+# Usage:
+#   make docker-compose-up
+#   make docker-compose-down
+
+services:
+  transferlab-api:
+    build: .
+    image: transferlab-api:latest
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount artifacts read-only; models are never baked into the image.
+      - ./artifacts:/app/artifacts:ro
+      # Mount data read-only; datasets are never baked into the image.
+      - ./data:/app/data:ro
+    environment:
+      - PYTHONUNBUFFERED=1
+    command:
+      [
+        "python",
+        "scripts/serve.py",
+        "--config",
+        "configs/full_finetune.yaml",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000"
+      ]

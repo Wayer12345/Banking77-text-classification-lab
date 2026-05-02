@@ -40,6 +40,7 @@ Thumbs.db
 # ─── Documentation ───────────────────────────────────────────────────────────
 docs/
 *.md
+!README.md
 *.docx
 
 # ─── Datasets — mount or download at runtime, never bake into image ──────────

@@ -16,7 +16,9 @@ TEXT         ?= "The team won the match after a dramatic finish."
         train dapt evaluate analyze-errors calibrate robustness \
         predict serve \
         suite suite-skip-train suite-skip-dapt \
-        pipeline clean-cache clean-artifacts help
+        pipeline clean-cache clean-artifacts \
+        docker-build docker-run docker-compose-up docker-compose-down \
+        help
 
 # ── Setup ────────────────────────────────────────────────────────────────────
 
@@ -112,6 +114,24 @@ clean-cache:
 clean-artifacts:
 	rm -rf artifacts/models artifacts/reports artifacts/calibrators artifacts/dapt
 
+# ── Docker ────────────────────────────────────────────────────────────────────
+
+docker-build:
+	docker build -t transferlab-api:latest .
+
+docker-run:
+	docker run --rm \
+		-p 8000:8000 \
+		-v "$(PWD)/artifacts:/app/artifacts:ro" \
+		-v "$(PWD)/data:/app/data:ro" \
+		transferlab-api:latest
+
+docker-compose-up:
+	docker compose -f docker-compose.example.yml up --build
+
+docker-compose-down:
+	docker compose -f docker-compose.example.yml down
+
 # ── Help ─────────────────────────────────────────────────────────────────────
 
 help:
@@ -155,4 +175,10 @@ help:
 	@echo "  make pipeline              prepare-data → train → evaluate → … (full run)"
 	@echo "  make clean-cache           Remove __pycache__, .pytest_cache, etc."
 	@echo "  make clean-artifacts       Remove artifacts/models, reports, calibrators, dapt"
+	@echo ""
+	@echo "Docker"
+	@echo "  make docker-build          Build the inference Docker image"
+	@echo "  make docker-run            Run the container with artifacts/data volumes mounted"
+	@echo "  make docker-compose-up     Build and start via docker-compose.example.yml"
+	@echo "  make docker-compose-down   Stop and remove docker-compose services"
 	@echo ""
