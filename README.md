@@ -1,10 +1,28 @@
-# TransferLab — BBC News Classification
+# TransferLab — Banking77 Intent Classification
 
-A production-grade NLP system for multi-class news article classification using BERT-based transfer learning strategies.
+A production-grade NLP system for intent classification using BERT-based transfer learning strategies.
+
+## TL;DR
+
+End-to-end NLP pipeline for text classification with:
+- multiple transfer learning strategies (full fine-tune, frozen encoder, LoRA, DAPT)
+- calibration (temperature scaling + ECE)
+- robustness evaluation (noise injection)
+- production-ready inference (CLI + FastAPI)
+
+Run full benchmark:
+
+```bash
+make suite
+```
+
+Results → `artifacts/reports/experiment_summary.csv`
 
 ## Overview
 
-This project benchmarks multiple transfer learning approaches on the [BBC News dataset](https://www.kaggle.com/datasets/shivamkushwaha/bbc-full-text-document-classification) (5 categories: business, entertainment, politics, sport, tech).
+This project benchmarks multiple transfer learning approaches on the [Banking77 dataset](https://huggingface.co/datasets/PolyAI/banking77) (77 intent categories, ~13k customer service queries in the banking domain).
+
+Goal: compare transfer learning strategies under identical conditions.
 
 | Strategy | Description |
 |---|---|
@@ -14,7 +32,43 @@ This project benchmarks multiple transfer learning approaches on the [BBC News d
 | `lora` | Parameter-efficient fine-tuning via LoRA/PEFT |
 | `dapt_then_finetune` | Domain-adaptive pretraining → classification |
 
+## Features
+
+- Multiple transfer learning strategies:
+  - full fine-tuning
+  - frozen encoder
+  - gradual unfreezing
+  - LoRA (PEFT)
+  - DAPT + fine-tuning
+- **Config-driven DistilBERT training** — fixed seeds (Python / NumPy / PyTorch), stratified splits, full artifact persistence (model, tokenizer, label mapping, strategy summary)
+- **Calibration** — temperature scalar fitted on validation logits; ECE and MCE reported before/after scaling with per-bin confidence statistics
+- **Robustness evaluation** — 5 noise transformations (character typos, word dropout, truncation, punctuation removal, clean baseline); per-noise accuracy, coverage, macro F1, and absolute drop vs. clean
+- **Error analysis** — high-confidence misclassifications, low-confidence correct predictions, per-class failure summary, confusion pairs, worst-performing classes
+- **CLI inference** — single-text or file-based batch prediction with JSON/JSONL output and optional device override
+- **FastAPI serving layer** — `/predict`, `/health`, `/readiness` endpoints; Pydantic-validated schemas; launched via uvicorn
+- **Experiment suite** — orchestrates DAPT → train → evaluate → error analysis → calibrate → robustness for all 5 configs; aggregates all metrics into `experiment_summary.csv`
+
+## Results
+
+All experiment results are aggregated into:
+
+```
+artifacts/reports/experiment_summary.csv
+```
+
+| Metric | full_finetune | frozen_encoder | gradual_unfreezing | lora | dapt_finetune |
+|---|---|---|---|---|---|
+| `trainable_ratio` | 1.000 | 0.010 | 0.221 | 0.012 | 1.000 |
+| `accuracy` | 0.866 | 0.092 | 0.761 | 0.687 | 0.875 |
+| `f1_macro` | 0.851 | 0.044 | 0.726 | 0.656 | 0.863 |
+| `ece_before` | 0.345 | 0.180 | 0.391 | 0.424 | 0.524 |
+| `ece_after` | 0.018 | 0.069 | 0.030 | 0.025 | 0.014 |
+| `typos_accuracy` | 0.286 | 0.000 | 0.043 | 0.348 | 0.641 |
+| `word_dropout_accuracy` | 0.454 | 0.000 | 0.088 | 0.506 | 0.763 |
+
 ## Setup
+
+**Python version:** 3.12.x
 
 ```bash
 # Clone the repo
@@ -28,24 +82,53 @@ source .venv/bin/activate
 make install
 ```
 
-For a strictly reproducible environment from the pinned `requirements.txt`:
+All commands must be run from the project root.
+
+**Dataset:** Banking77 is available on [Hugging Face](https://huggingface.co/datasets/PolyAI/banking77). Download it and place the CSV at `data/raw/banking77.csv`:
 
 ```bash
-make install-frozen
+pip install datasets
+python - <<'EOF'
+from datasets import load_dataset
+import pandas as pd, pathlib
+
+ds = load_dataset("PolyAI/banking77")
+df = pd.concat([ds["train"].to_pandas(), ds["test"].to_pandas()])
+pathlib.Path("data/raw").mkdir(parents=True, exist_ok=True)
+df.to_csv("data/raw/banking77.csv", index=False)
+EOF
 ```
 
+Then run `make prepare-data` to produce the processed splits.
+
+## Available Configs
+
+Each strategy has a dedicated config file under `configs/`. All inherit shared defaults from `configs/base.yaml`.
+
+| Config file | Strategy | Description |
+|---|---|---|
+| `frozen_encoder.yaml` | Frozen encoder | Only the classifier head is trained; encoder weights are fixed |
+| `full_finetune.yaml` | Full fine-tuning | All BERT weights are updated end-to-end |
+| `gradual_unfreezing.yaml` | Gradual unfreezing | Encoder layers are unfrozen progressively during training |
+| `lora.yaml` | LoRA (PEFT) | Parameter-efficient fine-tuning via low-rank adapters |
+| `dapt_then_finetune.yaml` | DAPT + fine-tuning | Domain-adaptive MLM pretraining on Banking77 corpus, then classification |
+
+Pass any of these as `CONFIG=configs/<config>.yaml` to the commands below.
+
 ## Common Commands
+
+All commands are defined in the Makefile.
 
 | Command | Purpose |
 |---|---|
 | `make prepare-data` | Build train/val/test splits |
-| `make train CONFIG=configs/full_finetune.yaml` | Train one strategy |
-| `make evaluate CONFIG=configs/full_finetune.yaml` | Evaluate model on test set |
-| `make analyze-errors CONFIG=configs/full_finetune.yaml` | Generate error analysis |
-| `make calibrate CONFIG=configs/full_finetune.yaml` | Fit temperature scaling |
-| `make robustness CONFIG=configs/full_finetune.yaml` | Run robustness evaluation |
-| `make predict CONFIG=configs/full_finetune.yaml TEXT="..."` | Run local prediction |
-| `make serve CONFIG=configs/full_finetune.yaml` | Start FastAPI service |
+| `make train CONFIG=configs/<config>.yaml` | Train one strategy |
+| `make evaluate CONFIG=configs/<config>.yaml` | Evaluate model on test set |
+| `make analyze-errors CONFIG=configs/<config>.yaml` | Generate error analysis |
+| `make calibrate CONFIG=configs/<config>.yaml` | Fit temperature scaling |
+| `make robustness CONFIG=configs/<config>.yaml` | Run robustness evaluation |
+| `make predict CONFIG=configs/<config>.yaml TEXT="..."` | Run local prediction |
+| `make serve CONFIG=configs/<config>.yaml` | Start FastAPI service |
 | `make suite` | Run all experiment configs |
 | `make check` | Run formatting, linting, typecheck, tests |
 
@@ -53,24 +136,26 @@ Run `make help` to see the full list of available commands.
 
 ## End-to-End Workflow
 
-Train, evaluate, and analyse a single strategy from scratch:
+This runs the full pipeline for a single strategy: data → training → evaluation → calibration → robustness.
 
 ```bash
 make prepare-data
-make train CONFIG=configs/full_finetune.yaml
-make evaluate CONFIG=configs/full_finetune.yaml
-make analyze-errors CONFIG=configs/full_finetune.yaml
-make calibrate CONFIG=configs/full_finetune.yaml
-make robustness CONFIG=configs/full_finetune.yaml
+make train CONFIG=configs/<config>.yaml
+make evaluate CONFIG=configs/<config>.yaml
+make analyze-errors CONFIG=configs/<config>.yaml
+make calibrate CONFIG=configs/<config>.yaml
+make robustness CONFIG=configs/<config>.yaml
 ```
 
 Or run the whole sequence with one command:
 
 ```bash
-make pipeline CONFIG=configs/full_finetune.yaml
+make pipeline CONFIG=configs/<config>.yaml
 ```
 
 ## Full Benchmark
+
+This is the main entrypoint for comparing all strategies under identical conditions.
 
 Run all five strategies end-to-end and aggregate results into a single CSV:
 
@@ -89,10 +174,12 @@ make suite-skip-dapt
 
 ## API Serving
 
+The API exposes a production-style inference layer.
+
 Start the FastAPI inference service:
 
 ```bash
-make serve CONFIG=configs/full_finetune.yaml
+make serve CONFIG=configs/<config>.yaml
 ```
 
 Send a prediction request:
@@ -100,13 +187,13 @@ Send a prediction request:
 ```bash
 curl -X POST http://localhost:8000/predict \
   -H "Content-Type: application/json" \
-  -d '{"text": "The team won the championship after a dramatic match."}'
+  -d '{"text": "I tried to make a payment but my card was declined."}'
 ```
 
 Override host and port:
 
 ```bash
-make serve CONFIG=configs/full_finetune.yaml HOST=127.0.0.1 PORT=9000
+make serve CONFIG=configs/<config>.yaml HOST=127.0.0.1 PORT=9000
 ```
 
 ## Quality Checks
@@ -118,6 +205,26 @@ make lint         # ruff linter only
 make typecheck    # mypy on transferlab/
 make format       # auto-fix formatting with black and ruff
 ```
+
+## Reproducibility
+
+The project supports two installation modes:
+
+Development:
+```bash
+make install
+```
+
+Strict reproduction:
+```bash
+make install-frozen
+```
+
+Notes:
+- `requirements.txt` contains a fully pinned environment
+- `pyproject.toml` defines direct dependencies
+- all experiments are config-driven
+- seeds are fixed across Python / NumPy / PyTorch
 
 ## Project Structure
 
@@ -132,7 +239,7 @@ BBC-news-classification-lab/
 ├── .gitignore                        # Excludes data, model artifacts, caches, and build outputs
 ├── Dockerfile                        # Container image definition for serving and inference deployment
 │
-├── transferlab/                      # Core library — importable as `from transferlab.xxx import ...`
+├── transferlab/                      # Core modules (not a standalone library)
 │   ├── __init__.py
 │   ├── constants.py                  # Class labels, default paths, and file name constants
 │   │
@@ -188,9 +295,9 @@ BBC-news-classification-lab/
 │   └── dapt_then_finetune.yaml       # Config for domain-adaptive pretraining followed by classification
 │
 ├── scripts/
-│   ├── prepare_data.py               # Reads raw BBC CSV, cleans text, and produces stratified splits
+│   ├── prepare_data.py               # Reads raw Banking77 CSV, cleans text, and produces stratified splits
 │   ├── train.py                      # Trains a classifier for a given config and transfer learning strategy
-│   ├── run_dapt.py                   # Runs continued MLM pretraining on BBC corpus for domain adaptation
+│   ├── run_dapt.py                   # Runs continued MLM pretraining on Banking77 corpus for domain adaptation
 │   ├── evaluate.py                   # Computes accuracy, F1, confusion matrix, and saves predictions
 │   ├── calibrate.py                  # Fits temperature scaling on validation logits and reports ECE
 │   ├── evaluate_robustness.py        # Generates noisy test sets and measures accuracy degradation
@@ -201,7 +308,7 @@ BBC-news-classification-lab/
 │
 ├── data/
 │   ├── raw/
-│   │   └── banking77.csv              # Original BBC News dataset with labels
+│   │   └── banking77.csv              # Original Banking77 dataset with labels
 │   ├── processed/
 │   │   ├── train.csv                 # Cleaned and split training set
 │   │   ├── val.csv                   # Validation set for hyperparameter tuning and early stopping
@@ -217,7 +324,7 @@ BBC-news-classification-lab/
 │   ├── calibrators/                  # Persisted temperature scaling parameters
 │   └── reports/                      # Metrics, predictions, error analysis, and experiment summaries
 │
-├── tests/
+├── tests/                            # Unit and integration tests covering all modules and scripts
 │   ├── test_data_loader.py
 │   ├── test_data_preprocessing.py
 │   ├── test_data_splitting.py
@@ -252,18 +359,21 @@ BBC-news-classification-lab/
 
 | Layer | Component | Details |
 |---|---|---|
-| **Data** | `transferlab/data/` | Stratified splits, robustness sets (typos, word-dropout) |
-| **Models** | `transferlab/models/` | `AutoModelForSequenceClassification` via HuggingFace Transformers |
-| **Training** | `transferlab/training/` | HuggingFace `Trainer` with frozen / full / gradual / LoRA strategies |
-| **DAPT** | `transferlab/dapt/` | Continued MLM pretraining on BBC corpus before classification |
-| **Evaluation** | `transferlab/evaluation/` | Accuracy, macro F1, confusion matrix, per-class error analysis |
-| **Calibration** | `transferlab/calibration/` | Temperature scaling + Expected Calibration Error (ECE) |
-| **Inference** | `transferlab/inference/` | Single-text / batch prediction with confidence-based abstention |
-| **Serving** | `transferlab/serving/` | FastAPI REST API with health, readiness, and predict endpoints |
+| **Data** | `transferlab/data/` | Text cleaning, deduplication, label normalisation, stratified train/val/test split, stable label mapping; 5 noise transformations for robustness sets (character typos, word dropout, truncation, punctuation removal) |
+| **Models** | `transferlab/models/` | DistilBERT via `AutoModelForSequenceClassification`; per-layer encoder freezing/unfreezing; LoRA low-rank adapter injection via PEFT |
+| **Training** | `transferlab/training/` | Thin HuggingFace `Trainer` wrapper; strategy application (frozen / full / gradual unfreezing / LoRA); fixed-seed training; saves model, tokenizer, label mapping, config, and strategy summary |
+| **DAPT** | `transferlab/dapt/` | Continued MLM pretraining via `AutoModelForMaskedLM` on Banking77 corpus (15% random masking); saves domain-adapted encoder checkpoint for downstream fine-tuning |
+| **Evaluation** | `transferlab/evaluation/` | Accuracy, balanced accuracy, macro/weighted F1, per-class precision/recall; sklearn classification report; `predictions.csv` with per-sample confidence scores |
+| **Calibration** | `transferlab/calibration/` | Temperature scalar fitted on validation logits via NLL minimisation; ECE and MCE computed over binned confidence intervals before and after scaling |
+| **Inference** | `transferlab/inference/` | `Predictor` loads model + tokenizer + calibrator; single-text and batch modes; confidence-based abstention with configurable threshold; automatic device selection (cpu / cuda / mps) |
+| **Serving** | `transferlab/serving/` | FastAPI app with `/predict`, `/health`, `/readiness` endpoints; Pydantic request/response schemas; all ML logic delegated to `Predictor`; launched via uvicorn |
+
+## Deployment (Docker)
+
+TBD — containerization and deployment instructions will be added here.
 
 ## Notes
 
-- `artifacts/` is not committed to git. All model checkpoints, reports, and calibrators are generated locally.
-- `data/processed/` and `data/robustness/` are generated by `make prepare-data` and `make robustness` respectively.
-- `requirements.txt` contains the pinned frozen environment for exact reproducibility.
-- `pyproject.toml` contains project metadata and direct (unpinned) dependencies used for development installs.
+- `artifacts/` is not committed
+- datasets are generated via `make prepare-data`
+- environment is reproducible via `requirements.txt`
