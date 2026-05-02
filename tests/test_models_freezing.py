@@ -20,7 +20,6 @@ from transferlab.models.freezing import (
     unfreeze_last_n_transformer_layers,
 )
 
-
 # ---------------------------------------------------------------------------
 # Fake model hierarchy
 # ---------------------------------------------------------------------------

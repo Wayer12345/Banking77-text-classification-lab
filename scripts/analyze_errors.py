@@ -49,20 +49,54 @@ def save_error_analysis_artifacts(
     # CSV sub-reports
     csv_artifacts: list[tuple[str, str, list[str]]] = [
         ("confusion_pairs", "confusion_pairs.csv", ["true_label", "predicted_label", "count"]),
-        ("per_class_summary", "per_class_error_summary.csv", [
-            "label", "total", "correct", "errors", "accuracy",
-            "avg_confidence", "avg_confidence_errors", "high_confidence_errors",
-        ]),
-        ("worst_classes", "worst_classes.csv", [
-            "label", "total", "correct", "errors", "accuracy",
-            "avg_confidence", "avg_confidence_errors", "high_confidence_errors",
-        ]),
-        ("high_confidence_errors", "high_confidence_errors.csv", [
-            "text", "true_label", "predicted_label", "confidence",
-        ]),
-        ("low_confidence_correct", "low_confidence_correct.csv", [
-            "text", "true_label", "predicted_label", "confidence",
-        ]),
+        (
+            "per_class_summary",
+            "per_class_error_summary.csv",
+            [
+                "label",
+                "total",
+                "correct",
+                "errors",
+                "accuracy",
+                "avg_confidence",
+                "avg_confidence_errors",
+                "high_confidence_errors",
+            ],
+        ),
+        (
+            "worst_classes",
+            "worst_classes.csv",
+            [
+                "label",
+                "total",
+                "correct",
+                "errors",
+                "accuracy",
+                "avg_confidence",
+                "avg_confidence_errors",
+                "high_confidence_errors",
+            ],
+        ),
+        (
+            "high_confidence_errors",
+            "high_confidence_errors.csv",
+            [
+                "text",
+                "true_label",
+                "predicted_label",
+                "confidence",
+            ],
+        ),
+        (
+            "low_confidence_correct",
+            "low_confidence_correct.csv",
+            [
+                "text",
+                "true_label",
+                "predicted_label",
+                "confidence",
+            ],
+        ),
     ]
 
     for key, filename, fallback_columns in csv_artifacts:
@@ -129,9 +163,7 @@ def run_error_analysis(config: dict[str, Any]) -> dict[str, Any]:
 
 def main() -> None:
     """Entry point: parse CLI args, load config, run error analysis."""
-    parser = argparse.ArgumentParser(
-        description="Offline error analysis from predictions.csv."
-    )
+    parser = argparse.ArgumentParser(description="Offline error analysis from predictions.csv.")
     parser.add_argument(
         "--config",
         default="configs/full_finetune.yaml",

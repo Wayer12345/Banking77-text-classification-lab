@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, call
+from unittest.mock import MagicMock
 
 import pandas as pd
 import pytest
@@ -332,11 +332,17 @@ def test_run_experiment_suite_raises_when_stop_on_error_true(
 
 def test_default_configs_include_all_strategies() -> None:
     """_DEFAULT_CONFIGS must reference all five transfer-learning strategies."""
-    strategies = ["full_finetune", "frozen_encoder", "gradual_unfreezing", "lora", "dapt_then_finetune"]
+    strategies = [
+        "full_finetune",
+        "frozen_encoder",
+        "gradual_unfreezing",
+        "lora",
+        "dapt_then_finetune",
+    ]
     for strategy in strategies:
-        assert any(strategy in cfg for cfg in _DEFAULT_CONFIGS), (
-            f"Strategy '{strategy}' not found in _DEFAULT_CONFIGS: {_DEFAULT_CONFIGS}"
-        )
+        assert any(
+            strategy in cfg for cfg in _DEFAULT_CONFIGS
+        ), f"Strategy '{strategy}' not found in _DEFAULT_CONFIGS: {_DEFAULT_CONFIGS}"
 
 
 # ---------------------------------------------------------------------------

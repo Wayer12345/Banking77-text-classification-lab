@@ -9,7 +9,6 @@ import torch
 
 from transferlab.utils.device import get_device_name, select_device
 
-
 # ---------------------------------------------------------------------------
 # select_device
 # ---------------------------------------------------------------------------

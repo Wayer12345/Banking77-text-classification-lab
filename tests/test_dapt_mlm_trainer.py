@@ -13,14 +13,13 @@ from unittest.mock import MagicMock
 import pandas as pd
 import pytest
 from datasets import Dataset
-from transformers import DataCollatorForLanguageModeling, Trainer
+from transformers import Trainer
 
 from transferlab.dapt.mlm_trainer import (
     build_mlm_data_collator,
     build_mlm_dataset,
     build_mlm_trainer,
 )
-
 
 # ---------------------------------------------------------------------------
 # Helpers / fixtures

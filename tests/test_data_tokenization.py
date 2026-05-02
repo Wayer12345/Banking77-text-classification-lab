@@ -68,9 +68,9 @@ def test_tokenize_texts_does_not_pad_by_default(tokenizer: PreTrainedTokenizerBa
     result = tokenize_texts(texts, tokenizer)
 
     lengths = [len(ids) for ids in result["input_ids"]]
-    assert lengths[0] != lengths[1], (
-        "Expected different sequence lengths (padding=False), but got equal lengths."
-    )
+    assert (
+        lengths[0] != lengths[1]
+    ), "Expected different sequence lengths (padding=False), but got equal lengths."
 
 
 def test_tokenize_texts_truncates_to_max_length(tokenizer: PreTrainedTokenizerBase) -> None:
@@ -180,7 +180,11 @@ def test_data_collator_pads_batch_dynamically(tokenizer: PreTrainedTokenizerBase
     encoding = tokenize_texts(texts, tokenizer)
 
     examples = [
-        {"input_ids": encoding["input_ids"][i], "attention_mask": encoding["attention_mask"][i], "labels": i}
+        {
+            "input_ids": encoding["input_ids"][i],
+            "attention_mask": encoding["attention_mask"][i],
+            "labels": i,
+        }
         for i in range(len(texts))
     ]
 
@@ -188,5 +192,7 @@ def test_data_collator_pads_batch_dynamically(tokenizer: PreTrainedTokenizerBase
     batch = collator(examples)
 
     padded_lengths = [len(ids) for ids in batch["input_ids"].tolist()]
-    assert len(set(padded_lengths)) == 1, "All sequences in batch should have equal length after padding."
+    assert (
+        len(set(padded_lengths)) == 1
+    ), "All sequences in batch should have equal length after padding."
     assert "attention_mask" in batch

@@ -20,13 +20,18 @@ This project benchmarks multiple transfer learning approaches on the [BBC News d
 # Clone the repo
 git clone <repo-url> && cd BBC-news-classification-lab
 
-# Create venv and install all dependencies
-make install
-
-# Activate the environment
+# Create venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 
-# Prepare data
+# Reproducible frozen environment (recommended)
+pip install -r requirements.txt
+pip install -e .
+
+# Or install directly from pyproject.toml (resolves deps fresh)
+# pip install -e ".[dev]"
+
+# Prepare data (after activating venv)
 make prepare
 
 # Train a model (e.g. full fine-tune)

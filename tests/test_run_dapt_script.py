@@ -17,7 +17,6 @@ import yaml
 
 from scripts.run_dapt import run_dapt, save_dapt_artifacts
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -160,7 +159,5 @@ def test_run_dapt_smoke_with_monkeypatch(
     assert (output_dir / "dapt_metrics.json").exists(), "dapt_metrics.json missing"
     assert (output_dir / "dapt_config.yaml").exists(), "dapt_config.yaml missing"
 
-    saved_metrics = json.loads(
-        (output_dir / "dapt_metrics.json").read_text(encoding="utf-8")
-    )
+    saved_metrics = json.loads((output_dir / "dapt_metrics.json").read_text(encoding="utf-8"))
     assert saved_metrics["eval_loss"] == pytest.approx(1.23)

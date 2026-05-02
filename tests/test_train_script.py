@@ -323,7 +323,8 @@ def test_run_training_defaults_to_full_finetune_when_strategy_missing(
 def test_run_training_uses_model_returned_by_strategy(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """build_trainer receives the model object returned by apply_training_strategy, not the original."""
+    """build_trainer receives the model object returned by apply_training_strategy,
+    not the original."""
     original_model = object()
     # Use MagicMock so model.config.save_pretrained() doesn't raise AttributeError.
     strategy_model = MagicMock()
@@ -361,9 +362,9 @@ def test_run_training_uses_model_returned_by_strategy(
 
     run_training(config)
 
-    assert captured["trainer_model"] is strategy_model, (
-        "build_trainer should receive the model returned by apply_training_strategy"
-    )
+    assert (
+        captured["trainer_model"] is strategy_model
+    ), "build_trainer should receive the model returned by apply_training_strategy"
     assert captured["trainer_model"] is not original_model
 
 

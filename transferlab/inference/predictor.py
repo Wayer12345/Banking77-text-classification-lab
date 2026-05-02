@@ -71,7 +71,7 @@ class Predictor:
         self.model.eval()
 
         self.device = select_device(device)
-        self.model.to(self.device)
+        self.model.to(self.device)  # type: ignore[arg-type]
 
         mapping_path = (
             Path(label_mapping_path)

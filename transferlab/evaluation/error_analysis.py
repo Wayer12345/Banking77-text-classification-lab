@@ -81,9 +81,11 @@ def compute_per_class_error_summary(dataframe: pd.DataFrame) -> pd.DataFrame:
                 "errors": errors,
                 "accuracy": round(accuracy, 4),
                 "avg_confidence": round(avg_confidence, 4),
-                "avg_confidence_errors": round(avg_confidence_errors, 4)
-                if avg_confidence_errors == avg_confidence_errors  # NaN check
-                else float("nan"),
+                "avg_confidence_errors": (
+                    round(avg_confidence_errors, 4)
+                    if avg_confidence_errors == avg_confidence_errors  # NaN check
+                    else float("nan")
+                ),
                 "high_confidence_errors": high_confidence_errors,
             }
         )

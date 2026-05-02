@@ -1,4 +1,5 @@
-"""Apply transfer learning strategies (freeze/unfreeze, LoRA) to a Hugging Face classification model.
+"""Apply transfer learning strategies (freeze/unfreeze, LoRA) to a Hugging Face classification
+model.
 
 Sits between model creation (models/factory.py) and the Trainer. Does not train,
 load configs, or perform any I/O.

@@ -10,13 +10,9 @@ def should_abstain(
 ) -> bool:
     """Return True when confidence is below threshold, signalling abstention."""
     if not (0.0 <= confidence <= 1.0):
-        raise ValueError(
-            f"confidence must be in [0.0, 1.0], got {confidence!r}"
-        )
+        raise ValueError(f"confidence must be in [0.0, 1.0], got {confidence!r}")
     if not (0.0 <= threshold <= 1.0):
-        raise ValueError(
-            f"threshold must be in [0.0, 1.0], got {threshold!r}"
-        )
+        raise ValueError(f"threshold must be in [0.0, 1.0], got {threshold!r}")
     return confidence < threshold
 
 
@@ -51,15 +47,11 @@ def validate_probability_distribution(
 
     for label, prob in probabilities.items():
         if not (0.0 <= prob <= 1.0):
-            raise ValueError(
-                f"probability for label {label!r} must be in [0.0, 1.0], got {prob!r}"
-            )
+            raise ValueError(f"probability for label {label!r} must be in [0.0, 1.0], got {prob!r}")
 
     total = sum(probabilities.values())
     if abs(total - 1.0) > tolerance:
-        raise ValueError(
-            f"probabilities must sum to 1.0 (±{tolerance}), got {total!r}"
-        )
+        raise ValueError(f"probabilities must sum to 1.0 (±{tolerance}), got {total!r}")
 
 
 def get_top_prediction(
@@ -93,9 +85,7 @@ def predict_with_abstention(
             - ``abstained``: True if the model abstained
     """
     raw_label, confidence = get_top_prediction(probabilities)
-    final_label, abstained = apply_abstention(
-        raw_label, confidence, threshold, abstain_label
-    )
+    final_label, abstained = apply_abstention(raw_label, confidence, threshold, abstain_label)
     return {
         "label": final_label,
         "raw_label": raw_label,

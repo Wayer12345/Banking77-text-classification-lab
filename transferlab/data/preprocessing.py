@@ -153,8 +153,7 @@ def apply_label_mapping(
         raise ValueError(f"Unknown labels found: {unknown_labels}")
 
     mapped_df[label_id_column] = [
-        label_mapping[label]
-        for label in mapped_df[label_column].astype(str).tolist()
+        label_mapping[label] for label in mapped_df[label_column].astype(str).tolist()
     ]
     return mapped_df
 

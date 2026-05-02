@@ -30,8 +30,7 @@ def test_strip_html_removes_tags_and_unescapes_entities() -> None:
 
 def test_remove_urls_removes_http_https_and_www() -> None:
     text = (
-        "Visit https://example.com now and "
-        "http://example.com later or www.example.com tomorrow."
+        "Visit https://example.com now and " "http://example.com later or www.example.com tomorrow."
     )
     cleaned = remove_urls(text)
     normalized = normalize_whitespace(cleaned)

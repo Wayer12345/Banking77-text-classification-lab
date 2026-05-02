@@ -103,14 +103,14 @@ def test_evaluate_noise_variant_success_with_fake_predictor() -> None:
     )
 
     # Required keys present.
-    assert _REQUIRED_METRICS.issubset(metrics.keys()), (
-        f"Missing keys: {_REQUIRED_METRICS - metrics.keys()}"
-    )
+    assert _REQUIRED_METRICS.issubset(
+        metrics.keys()
+    ), f"Missing keys: {_REQUIRED_METRICS - metrics.keys()}"
 
     # Predictions DataFrame columns correct.
-    assert _EXPECTED_PREDICTIONS_COLUMNS.issubset(set(predictions_df.columns)), (
-        f"Missing columns: {_EXPECTED_PREDICTIONS_COLUMNS - set(predictions_df.columns)}"
-    )
+    assert _EXPECTED_PREDICTIONS_COLUMNS.issubset(
+        set(predictions_df.columns)
+    ), f"Missing columns: {_EXPECTED_PREDICTIONS_COLUMNS - set(predictions_df.columns)}"
     assert len(predictions_df) == len(df)
 
     # All rows predicted correctly → accuracy_all == 1.0
@@ -145,9 +145,9 @@ def test_evaluate_noise_variant_handles_abstentions() -> None:
 
     assert metrics["coverage"] == pytest.approx(0.0)
     assert metrics["abstention_rate"] == pytest.approx(1.0)
-    assert math.isnan(metrics["accuracy_covered"]), (
-        "accuracy_covered should be NaN when all predictions are abstained"
-    )
+    assert math.isnan(
+        metrics["accuracy_covered"]
+    ), "accuracy_covered should be NaN when all predictions are abstained"
     # Must not raise.
     assert len(predictions_df) == len(df)
 

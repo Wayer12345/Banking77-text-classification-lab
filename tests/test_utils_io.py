@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
-import yaml
 
 from transferlab.utils.io import (
     ensure_parent_dir,
@@ -17,7 +15,6 @@ from transferlab.utils.io import (
     write_jsonl,
     write_yaml,
 )
-
 
 # ---------------------------------------------------------------------------
 # ensure_parent_dir
@@ -139,9 +136,7 @@ def test_read_jsonl_missing_file(tmp_path: Path) -> None:
 
 def test_read_jsonl_ignores_empty_lines(tmp_path: Path) -> None:
     path = tmp_path / "sparse.jsonl"
-    path.write_text(
-        '{"a": 1}\n\n{"b": 2}\n\n', encoding="utf-8"
-    )
+    path.write_text('{"a": 1}\n\n{"b": 2}\n\n', encoding="utf-8")
     loaded = read_jsonl(path)
     assert loaded == [{"a": 1}, {"b": 2}]
 

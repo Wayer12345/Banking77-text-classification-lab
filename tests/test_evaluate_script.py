@@ -37,9 +37,7 @@ def _make_config(tmp_path: Path) -> dict[str, Any]:
     ).to_csv(test_csv, index=False)
 
     label_mapping = tmp_path / "label_mapping.json"
-    label_mapping.write_text(
-        json.dumps({"business": 0, "sport": 1, "tech": 2}), encoding="utf-8"
-    )
+    label_mapping.write_text(json.dumps({"business": 0, "sport": 1, "tech": 2}), encoding="utf-8")
 
     report_dir = tmp_path / "reports"
 
@@ -68,9 +66,7 @@ def _make_config(tmp_path: Path) -> dict[str, Any]:
 
 def test_load_label_mapping_success(tmp_path: Path) -> None:
     mapping_file = tmp_path / "label_mapping.json"
-    mapping_file.write_text(
-        json.dumps({"business": 0, "sport": 1, "tech": 2}), encoding="utf-8"
-    )
+    mapping_file.write_text(json.dumps({"business": 0, "sport": 1, "tech": 2}), encoding="utf-8")
 
     result = load_label_mapping(mapping_file)
 
@@ -92,9 +88,7 @@ def test_load_label_mapping_empty_mapping(tmp_path: Path) -> None:
 
 def test_load_label_mapping_non_contiguous_ids(tmp_path: Path) -> None:
     mapping_file = tmp_path / "label_mapping.json"
-    mapping_file.write_text(
-        json.dumps({"business": 0, "sport": 2}), encoding="utf-8"
-    )
+    mapping_file.write_text(json.dumps({"business": 0, "sport": 2}), encoding="utf-8")
 
     with pytest.raises(ValueError, match="contiguous"):
         load_label_mapping(mapping_file)
