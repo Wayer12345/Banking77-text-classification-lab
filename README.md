@@ -17,8 +17,14 @@ This project benchmarks multiple transfer learning approaches on the [BBC News d
 ## Quick Start
 
 ```bash
-# Create venv and install all dependencies (always use this, not pip install directly)
+# Clone the repo
+git clone <repo-url> && cd BBC-news-classification-lab
+
+# Create venv and install all dependencies
 make install
+
+# Activate the environment
+source .venv/bin/activate
 
 # Prepare data
 make prepare
@@ -33,10 +39,6 @@ make evaluate CFG=configs/full_finetune.yaml
 make serve CFG=configs/full_finetune.yaml
 ```
 
-> **Note:** Always use `make install` instead of `pip install -e ".[dev]"` directly.
-> On Python 3.12, a plain editable install creates a `.pth` file that Python silently skips,
-> making `transferlab` unimportable. `make install` passes the correct flag automatically.
-
 ## Results
 
 Results and reports are stored in `artifacts/reports/` after running experiments.
@@ -50,7 +52,7 @@ make suite
 ## Project Structure
 
 ```
-transferlab/
+BBC-news-classification-lab/
 │
 ├── README.md                         # Project overview, quick start, architecture, and results
 ├── pyproject.toml                    # Package metadata, linting, formatting, and test configuration
@@ -60,6 +62,53 @@ transferlab/
 ├── Dockerfile                        # Container image definition for serving and inference deployment
 ├── Makefile                          # Short-form commands for running pipelines and common operations
 │
+├── transferlab/                      # Core library — importable as `from transferlab.xxx import ...`
+│   ├── __init__.py
+│   ├── constants.py                  # Class labels, default paths, and file name constants
+│   │
+│   ├── data/
+│   │   ├── loader.py                 # Reads CSV files into pandas DataFrames and HuggingFace Datasets
+│   │   ├── preprocessing.py          # Text cleaning, deduplication, and label normalization
+│   │   ├── splitting.py              # Stratified train/val/test splitting and low-resource sampling
+│   │   ├── tokenization.py           # AutoTokenizer wrapper and batch tokenization utilities
+│   │   └── robustness.py             # Typo injection, word dropout, and noise augmentation
+│   │
+│   ├── models/
+│   │   ├── factory.py                # Builds AutoModelForSequenceClassification with correct num_labels
+│   │   ├── freezing.py               # Freeze and unfreeze encoder layers for transfer learning strategies
+│   │   └── lora.py                   # Applies PEFT LoRA config to a pretrained encoder
+│   │
+│   ├── training/
+│   │   ├── trainer.py                # Thin wrapper around HuggingFace Trainer with project defaults
+│   │   ├── strategies.py             # Applies frozen / full / gradual / LoRA training strategy to a model
+│   │   └── seed.py                   # Sets random seeds across Python, NumPy, and PyTorch for reproducibility
+│   │
+│   ├── dapt/
+│   │   └── mlm_trainer.py            # AutoModelForMaskedLM setup and MLM training loop for DAPT
+│   │
+│   ├── evaluation/
+│   │   ├── metrics.py                # Accuracy, macro/weighted F1, and per-class precision/recall/F1
+│   │   ├── evaluator.py              # Runs a model over a dataset and collects predictions and logits
+│   │   ├── error_analysis.py         # Identifies high-confidence mistakes and per-class failure patterns
+│   │   └── reports.py                # Serializes evaluation results to JSON and CSV artifacts
+│   │
+│   ├── calibration/
+│   │   ├── temperature_scaling.py    # Learns a scalar temperature on validation logits to calibrate confidence
+│   │   └── ece.py                    # Computes Expected Calibration Error over binned confidence intervals
+│   │
+│   ├── inference/
+│   │   ├── predictor.py              # Loads model, tokenizer, and calibrator; exposes predict and predict_batch
+│   │   └── abstention.py             # Applies confidence threshold to abstain from low-certainty predictions
+│   │
+│   ├── serving/
+│   │   ├── api.py                    # FastAPI application with health, readiness, and prediction endpoints
+│   │   └── schemas.py                # Pydantic request and response models enforcing the API contract
+│   │
+│   └── utils/
+│       ├── io.py                     # Generic read/write helpers for JSON, CSV, and plain files
+│       ├── logging.py                # Structured logging setup for consistent pipeline observability
+│       └── device.py                 # Selects the appropriate compute device (cpu / cuda / mps)
+│
 ├── configs/
 │   ├── base.yaml                     # Shared defaults for data, model, training, evaluation, and serving
 │   ├── frozen_encoder.yaml           # Config for frozen-encoder baseline (head-only training)
@@ -67,26 +116,6 @@ transferlab/
 │   ├── gradual_unfreezing.yaml       # Config for layer-by-layer unfreezing schedule
 │   ├── lora.yaml                     # Config for LoRA/PEFT parameter-efficient fine-tuning
 │   └── dapt_then_finetune.yaml       # Config for domain-adaptive pretraining followed by classification
-│
-├── data/
-│   ├── raw/
-│   │   └── bbc-text.csv              # Original BBC News dataset with labels
-│   │
-│   ├── processed/
-│   │   ├── train.csv                 # Cleaned and split training set
-│   │   ├── val.csv                   # Validation set for hyperparameter tuning and early stopping
-│   │   ├── test.csv                  # Held-out test set for final evaluation
-│   │   └── label_mapping.json        # Stable label-to-index mapping used across all splits
-│   │
-│   └── robustness/
-│       ├── test_typos.csv            # Test set with character-level noise and simulated typos
-│       └── test_word_dropout.csv     # Test set with random word deletions
-│
-├── artifacts/
-│   ├── models/                       # Classification checkpoints saved after training
-│   ├── dapt/                         # Domain-adapted encoder checkpoints from MLM pretraining
-│   ├── calibrators/                  # Persisted temperature scaling parameters
-│   └── reports/                      # Metrics, predictions, error analysis, and experiment summaries
 │
 ├── scripts/
 │   ├── prepare_data.py               # Reads raw BBC CSV, cleans text, and produces stratified splits
@@ -100,63 +129,23 @@ transferlab/
 │   ├── serve.py                      # Launches the FastAPI inference service with a selected model
 │   └── run_experiment_suite.py       # Runs all strategies end-to-end and aggregates results into summary.csv
 │
-├── src/
-│   └── transferlab/
-│       ├── __init__.py
-│       ├── constants.py              # Class labels, default paths, and file name constants
-│       ├── config.py                 # YAML config loader and Pydantic-based config validation
-│       │
-│       ├── data/
-│       │   ├── __init__.py
-│       │   ├── loader.py             # Reads CSV files into pandas DataFrames and HuggingFace Datasets
-│       │   ├── preprocessing.py      # Text cleaning, deduplication, and label normalization
-│       │   ├── splitting.py          # Stratified train/val/test splitting and low-resource sampling
-│       │   ├── tokenization.py       # AutoTokenizer wrapper and batch tokenization utilities
-│       │   └── robustness.py         # Typo injection, word dropout, and noise augmentation
-│       │
-│       ├── models/
-│       │   ├── __init__.py
-│       │   ├── factory.py            # Builds AutoModelForSequenceClassification with correct num_labels
-│       │   ├── freezing.py           # Freeze and unfreeze encoder layers for transfer learning strategies
-│       │   └── lora.py               # Applies PEFT LoRA config to a pretrained encoder
-│       │
-│       ├── training/
-│       │   ├── __init__.py
-│       │   ├── trainer.py            # Thin wrapper around HuggingFace Trainer with project defaults
-│       │   ├── strategies.py         # Applies frozen / full / gradual / LoRA training strategy to a model
-│       │   └── seed.py               # Sets random seeds across Python, NumPy, and PyTorch for reproducibility
-│       │
-│       ├── dapt/
-│       │   ├── __init__.py
-│       │   └── mlm_trainer.py        # AutoModelForMaskedLM setup and MLM training loop for DAPT
-│       │
-│       ├── evaluation/
-│       │   ├── __init__.py
-│       │   ├── metrics.py            # Accuracy, macro/weighted F1, and per-class precision/recall/F1
-│       │   ├── evaluator.py          # Runs a model over a dataset and collects predictions and logits
-│       │   ├── error_analysis.py     # Identifies high-confidence mistakes and per-class failure patterns
-│       │   └── reports.py            # Serializes evaluation results to JSON and CSV artifacts
-│       │
-│       ├── calibration/
-│       │   ├── __init__.py
-│       │   ├── temperature_scaling.py # Learns a scalar temperature on validation logits to calibrate confidence
-│       │   └── ece.py                # Computes Expected Calibration Error over binned confidence intervals
-│       │
-│       ├── inference/
-│       │   ├── __init__.py
-│       │   ├── predictor.py          # Loads model, tokenizer, and calibrator; exposes predict and predict_batch
-│       │   └── abstention.py         # Applies confidence threshold to abstain from low-certainty predictions
-│       │
-│       ├── serving/
-│       │   ├── __init__.py
-│       │   ├── api.py                # FastAPI application with health, readiness, and prediction endpoints
-│       │   └── schemas.py            # Pydantic request and response models enforcing the API contract
-│       │
-│       └── utils/
-│           ├── __init__.py
-│           ├── io.py                 # Generic read/write helpers for JSON, CSV, and plain files
-│           ├── logging.py            # Structured logging setup for consistent pipeline observability
-│           └── device.py            # Selects the appropriate compute device (cpu / cuda / mps)
+├── data/
+│   ├── raw/
+│   │   └── banking77.csv              # Original BBC News dataset with labels
+│   ├── processed/
+│   │   ├── train.csv                 # Cleaned and split training set
+│   │   ├── val.csv                   # Validation set for hyperparameter tuning and early stopping
+│   │   ├── test.csv                  # Held-out test set for final evaluation
+│   │   └── label_mapping.json        # Stable label-to-index mapping used across all splits
+│   └── robustness/
+│       ├── test_typos.csv            # Test set with character-level noise and simulated typos
+│       └── test_word_dropout.csv     # Test set with random word deletions
+│
+├── artifacts/
+│   ├── models/                       # Classification checkpoints saved after training
+│   ├── dapt/                         # Domain-adapted encoder checkpoints from MLM pretraining
+│   ├── calibrators/                  # Persisted temperature scaling parameters
+│   └── reports/                      # Metrics, predictions, error analysis, and experiment summaries
 │
 ├── tests/
 │   ├── test_data.py                  # Covers loader, preprocessing, splitting, and label mapping correctness
@@ -175,9 +164,13 @@ transferlab/
 
 ## Architecture
 
-- **Data**: stratified splits, robustness test sets (typos, word-dropout)
-- **Models**: `AutoModelForSequenceClassification` via HuggingFace Transformers
-- **Training**: HuggingFace `Trainer` with configurable strategies
-- **Calibration**: Temperature scaling + ECE measurement
-- **Inference**: single-text / batch prediction with confidence abstention
-- **Serving**: FastAPI REST API
+| Layer | Component | Details |
+|---|---|---|
+| **Data** | `transferlab/data/` | Stratified splits, robustness sets (typos, word-dropout) |
+| **Models** | `transferlab/models/` | `AutoModelForSequenceClassification` via HuggingFace Transformers |
+| **Training** | `transferlab/training/` | HuggingFace `Trainer` with frozen / full / gradual / LoRA strategies |
+| **DAPT** | `transferlab/dapt/` | Continued MLM pretraining on BBC corpus before classification |
+| **Evaluation** | `transferlab/evaluation/` | Accuracy, macro F1, confusion matrix, per-class error analysis |
+| **Calibration** | `transferlab/calibration/` | Temperature scaling + Expected Calibration Error (ECE) |
+| **Inference** | `transferlab/inference/` | Single-text / batch prediction with confidence-based abstention |
+| **Serving** | `transferlab/serving/` | FastAPI REST API with health, readiness, and predict endpoints |

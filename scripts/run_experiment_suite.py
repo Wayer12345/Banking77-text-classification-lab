@@ -1,12 +1,18 @@
 """Run multiple experiment configs sequentially and collect a summary CSV.
 
-Orchestrates train → evaluate → error-analysis → calibrate → robustness for
-each supplied config, then aggregates per-experiment metrics into a single
-summary CSV.
+Orchestrates (DAPT →) train → evaluate → error-analysis → calibrate →
+robustness for each supplied config, then aggregates per-experiment metrics
+into a single summary CSV.
 
 Usage:
     python scripts/run_experiment_suite.py \
         --configs configs/full_finetune.yaml configs/frozen_encoder.yaml \
+        --summary-path artifacts/reports/experiment_summary.csv
+
+    # Skip DAPT stage even when config has a `dapt` section:
+    python scripts/run_experiment_suite.py \
+        --configs configs/dapt_then_finetune.yaml \
+        --skip-dapt \
         --summary-path artifacts/reports/experiment_summary.csv
 """
 
@@ -24,6 +30,7 @@ from scripts.analyze_errors import run_error_analysis
 from scripts.calibrate import run_calibration
 from scripts.evaluate import run_evaluation
 from scripts.evaluate_robustness import run_robustness_evaluation
+from scripts.run_dapt import run_dapt
 from scripts.train import run_training
 from transferlab.utils.config import load_yaml_config
 from transferlab.utils.io import ensure_parent_dir
@@ -35,7 +42,23 @@ _DEFAULT_CONFIGS: list[str] = [
     "configs/full_finetune.yaml",
     "configs/frozen_encoder.yaml",
     "configs/gradual_unfreezing.yaml",
+    "configs/lora.yaml",
+    "configs/dapt_then_finetune.yaml",
 ]
+
+
+# ---------------------------------------------------------------------------
+# Custom exception to carry stage metadata
+# ---------------------------------------------------------------------------
+
+
+class StageError(RuntimeError):
+    """Wraps a stage exception and carries the originating stage name."""
+
+    def __init__(self, stage: str, cause: Exception) -> None:
+        super().__init__(f"Stage '{stage}' failed: {cause}")
+        self.stage = stage
+        self.cause = cause
 
 
 # ---------------------------------------------------------------------------
@@ -69,14 +92,17 @@ def collect_experiment_summary(config_path: str | Path) -> dict[str, Any]:
     """Read post-run artifacts for one config and assemble a flat summary dict.
 
     Resolves artifact paths from the config, then reads strategy_summary.json,
-    metrics.json, calibration_metrics.json, and robustness_report.json.
-    Missing files produce None values; nothing raises.
+    metrics.json, calibration_metrics.json, robustness_report.json, and
+    dapt_metrics.json (when a DAPT section is present).  Missing files produce
+    None values; nothing raises.
 
     Args:
         config_path: Path to the experiment YAML config.
 
     Returns:
         Flat dictionary with experiment metadata and all available metrics.
+        Includes DAPT columns (dapt_used, dapt_output_dir, dapt_eval_loss)
+        for any config that declares a ``dapt`` section.
     """
     config_path = Path(config_path)
     config = load_yaml_config(config_path)
@@ -85,7 +111,7 @@ def collect_experiment_summary(config_path: str | Path) -> dict[str, Any]:
     model_dir = Path(config.get("training", {}).get("output_dir", ""))
     eval_cfg: dict[str, Any] = config.get("evaluation", {})
     report_dir = Path(eval_cfg.get("report_dir", ""))
-    calibrator_dir = Path(config.get("calibration", {}).get("calibrator_dir", ""))
+    calibrator_dir = Path(config.get("calibration", {}).get("calibrator_dir", ""))  # noqa: F841
 
     robustness_cfg: dict[str, Any] = config.get("robustness", {})
     if robustness_cfg.get("report_dir"):
@@ -110,13 +136,13 @@ def collect_experiment_summary(config_path: str | Path) -> dict[str, Any]:
     # --- metrics.json (eval metrics) ---
     metrics_data = _safe_read_json(report_dir / "metrics.json")
     summary["accuracy"] = get_metric(metrics_data, ["accuracy", "test_accuracy", "eval_accuracy"])
-    summary["f1_macro"] = get_metric(metrics_data, ["f1_macro", "test_f1_macro", "eval_f1_macro"])
-    summary["f1_weighted"] = get_metric(
-        metrics_data, ["f1_weighted", "test_f1_weighted", "eval_f1_weighted"]
-    )
     summary["balanced_accuracy"] = get_metric(
         metrics_data,
         ["balanced_accuracy", "test_balanced_accuracy", "eval_balanced_accuracy"],
+    )
+    summary["f1_macro"] = get_metric(metrics_data, ["f1_macro", "test_f1_macro", "eval_f1_macro"])
+    summary["f1_weighted"] = get_metric(
+        metrics_data, ["f1_weighted", "test_f1_weighted", "eval_f1_weighted"]
     )
     summary["precision_macro"] = get_metric(
         metrics_data, ["precision_macro", "test_precision_macro", "eval_precision_macro"]
@@ -150,6 +176,18 @@ def collect_experiment_summary(config_path: str | Path) -> dict[str, Any]:
     summary["clean_abstention_rate"] = metrics_by_noise.get("clean", {}).get("abstention_rate")
     summary["typos_abstention_rate"] = metrics_by_noise.get("typos", {}).get("abstention_rate")
 
+    # --- DAPT metrics (only when config declares a dapt section) ---
+    dapt_cfg: dict[str, Any] = config.get("dapt", {})
+    dapt_output_dir: str | None = dapt_cfg.get("output_dir")
+    summary["dapt_used"] = bool(dapt_cfg)
+    summary["dapt_output_dir"] = dapt_output_dir
+
+    dapt_eval_loss: float | None = None
+    if dapt_output_dir:
+        dapt_metrics = _safe_read_json(Path(dapt_output_dir) / "dapt_metrics.json")
+        dapt_eval_loss = dapt_metrics.get("eval_loss")
+    summary["dapt_eval_loss"] = dapt_eval_loss
+
     return summary
 
 
@@ -160,6 +198,7 @@ def collect_experiment_summary(config_path: str | Path) -> dict[str, Any]:
 
 def run_single_experiment(
     config_path: str | Path,
+    skip_dapt: bool = False,
     skip_train: bool = False,
     skip_evaluate: bool = False,
     skip_error_analysis: bool = False,
@@ -168,12 +207,14 @@ def run_single_experiment(
 ) -> dict[str, Any]:
     """Run all pipeline stages for one config and return a summary dict.
 
-    Each stage is called with the parsed config dict. Skipped stages are
-    logged and bypassed. If a stage raises, the exception is re-raised with
-    the stage name embedded in the message so callers can record it.
+    When the config contains a ``dapt`` section and *skip_dapt* is False, the
+    DAPT stage runs first (before training).  Each subsequent stage is called
+    with the parsed config dict.  Skipped stages are logged and bypassed.  If a
+    stage raises, a :class:`StageError` is re-raised carrying the stage name.
 
     Args:
         config_path: Path to the YAML experiment config.
+        skip_dapt: Skip the DAPT pre-training stage even if config has ``dapt``.
         skip_train: Skip the training stage.
         skip_evaluate: Skip the evaluation stage.
         skip_error_analysis: Skip the error analysis stage.
@@ -184,13 +225,21 @@ def run_single_experiment(
         Summary dict from collect_experiment_summary with status "success".
 
     Raises:
-        RuntimeError: Wraps any stage exception, including the stage name.
+        StageError: Wraps any stage exception, carrying the stage name.
     """
     config_path = Path(config_path)
     config = load_yaml_config(config_path)
     setup_logging(config)
 
-    stages: list[tuple[str, bool, Any]] = [
+    has_dapt_section = bool(config.get("dapt"))
+
+    # Build ordered stage list; DAPT is prepended when applicable.
+    stages: list[tuple[str, bool, Any]] = []
+
+    if has_dapt_section:
+        stages.append(("dapt", skip_dapt, run_dapt))
+
+    stages += [
         ("train", skip_train, run_training),
         ("evaluate", skip_evaluate, run_evaluation),
         ("error_analysis", skip_error_analysis, run_error_analysis),
@@ -206,7 +255,7 @@ def run_single_experiment(
         try:
             fn(config)
         except Exception as exc:
-            raise RuntimeError(f"Stage '{stage_name}' failed: {exc}") from exc
+            raise StageError(stage_name, exc) from exc
         logger.info("Stage completed: %s", stage_name)
 
     return collect_experiment_summary(config_path)
@@ -220,6 +269,7 @@ def run_single_experiment(
 def run_experiment_suite(
     config_paths: list[str | Path],
     summary_path: str | Path,
+    skip_dapt: bool = False,
     skip_train: bool = False,
     skip_evaluate: bool = False,
     skip_error_analysis: bool = False,
@@ -229,13 +279,15 @@ def run_experiment_suite(
 ) -> pd.DataFrame:
     """Run all experiments sequentially and save a summary CSV.
 
-    For each config path, runs run_single_experiment. On success the row has
-    status="success". On failure (when stop_on_error=False) the row records
-    status="failed", error_stage, and error_message and the suite continues.
+    For each config path, runs run_single_experiment.  On success the row has
+    status="success".  On failure (when stop_on_error=False) the row records
+    status="failed", error_stage (the pipeline stage that failed), error_type
+    (exception class name), and error_message, then the suite continues.
 
     Args:
         config_paths: Ordered list of YAML config paths to run.
         summary_path: Destination path for the summary CSV.
+        skip_dapt: Skip the DAPT stage for every experiment.
         skip_train: Skip training for every experiment.
         skip_evaluate: Skip evaluation for every experiment.
         skip_error_analysis: Skip error analysis for every experiment.
@@ -246,6 +298,7 @@ def run_experiment_suite(
     Returns:
         DataFrame with one row per experiment and all summary columns.
     """
+    logger.info("Experiment suite starting. Configs to run: %s", list(config_paths))
     rows: list[dict[str, Any]] = []
 
     for config_path in config_paths:
@@ -254,6 +307,7 @@ def run_experiment_suite(
         try:
             row = run_single_experiment(
                 config_path=config_path,
+                skip_dapt=skip_dapt,
                 skip_train=skip_train,
                 skip_evaluate=skip_evaluate,
                 skip_error_analysis=skip_error_analysis,
@@ -273,14 +327,21 @@ def run_experiment_suite(
             try:
                 row = collect_experiment_summary(config_path)
             except Exception:
-                row = {"config_path": str(config_path)}
+                row: dict[str, Any] = {"config_path": str(config_path)}
+
             row["status"] = "failed"
-            row["error_stage"] = (
-                type(exc.__cause__).__name__ if exc.__cause__ else type(exc).__name__
-            )
-            row["error_message"] = str(exc)
+            # StageError carries the precise stage name; fall back for other exceptions.
+            if isinstance(exc, StageError):
+                row["error_stage"] = exc.stage
+                row["error_type"] = type(exc.cause).__name__
+                row["error_message"] = str(exc.cause)
+            else:
+                row["error_stage"] = None
+                row["error_type"] = type(exc).__name__
+                row["error_message"] = str(exc)
 
         rows.append(row)
+        logger.info("Experiment status: %s — %s", config_path, row.get("status", "unknown"))
         logger.info("=" * 60)
 
     df = pd.DataFrame(rows)
@@ -299,7 +360,7 @@ def run_experiment_suite(
 def main() -> None:
     """Parse CLI arguments and run the full experiment suite."""
     parser = argparse.ArgumentParser(
-        description=("Run multiple experiment configs sequentially and collect a summary CSV.")
+        description="Run multiple experiment configs sequentially and collect a summary CSV."
     )
     parser.add_argument(
         "--configs",
@@ -307,13 +368,23 @@ def main() -> None:
         default=_DEFAULT_CONFIGS,
         help=(
             "One or more YAML config paths "
-            "(default: full_finetune, frozen_encoder, gradual_unfreezing)."
+            "(default: full_finetune, frozen_encoder, gradual_unfreezing, lora, "
+            "dapt_then_finetune)."
         ),
     )
     parser.add_argument(
         "--summary-path",
         default="artifacts/reports/experiment_summary.csv",
-        help="Path where the summary CSV is written (default: artifacts/reports/experiment_summary.csv).",
+        help=(
+            "Path where the summary CSV is written "
+            "(default: artifacts/reports/experiment_summary.csv)."
+        ),
+    )
+    parser.add_argument(
+        "--skip-dapt",
+        action="store_true",
+        default=False,
+        help="Skip the DAPT stage for all experiments even when config has a `dapt` section.",
     )
     parser.add_argument(
         "--skip-train",
@@ -351,6 +422,7 @@ def main() -> None:
     run_experiment_suite(
         config_paths=args.configs,
         summary_path=args.summary_path,
+        skip_dapt=args.skip_dapt,
         skip_train=args.skip_train,
         skip_evaluate=args.skip_evaluate,
         skip_error_analysis=args.skip_error_analysis,

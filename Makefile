@@ -1,9 +1,7 @@
 # Makefile — TransferLab project commands
 # Run all commands from the project root with the venv activated.
 
-# PYTHONPATH is set explicitly so src/ is always visible regardless of
-# whether the editable install .pth file was processed by Python.
-PYTHON     := PYTHONPATH=$(CURDIR)/src .venv/bin/python
+PYTHON     := .venv/bin/python
 PIP        := .venv/bin/pip
 VENV_DIR   := .venv
 
@@ -14,14 +12,9 @@ VENV_DIR   := .venv
 venv:
 	python3 -m venv $(VENV_DIR)
 
-# After creating the venv we patch its activate script so that sourcing it
-# also puts src/ on PYTHONPATH. The guard (grep) makes the step idempotent.
 install: venv
 	$(PIP) install --upgrade pip setuptools wheel
 	$(PIP) install -e ".[dev]"
-	@grep -qF 'transferlab-src' $(VENV_DIR)/bin/activate || \
-		echo 'export PYTHONPATH="$$(dirname "$$VIRTUAL_ENV")/src:$$PYTHONPATH"  # transferlab-src' \
-		>> $(VENV_DIR)/bin/activate
 
 ## ── Pipeline ────────────────────────────────────────────────────────────────────
 
@@ -49,10 +42,10 @@ suite:
 ## ── Quality ─────────────────────────────────────────────────────────────────────
 
 lint:
-	.venv/bin/ruff check src/ scripts/ tests/
+	.venv/bin/ruff check transferlab/ scripts/ tests/
 
 format:
-	.venv/bin/black src/ scripts/ tests/
+	.venv/bin/black transferlab/ scripts/ tests/
 
 test:
 	.venv/bin/pytest tests/
