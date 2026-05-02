@@ -1,8 +1,96 @@
-# DAPT-then-finetune config — domain-adaptive pre-training followed by supervised fine-tuning.
+# DAPT-then-finetune config — two-stage pipeline:
+#   Stage 1: Domain-Adaptive Pretraining (MLM) via scripts/run_dapt.py
+#   Stage 2: Supervised classification fine-tuning via scripts/train.py
 #
-# NOTE: DAPT strategy is not yet implemented. This config is a placeholder.
-# Support will be added in a future iteration once DAPT pre-training pipeline is complete.
+# Run order:
+#   python scripts/run_dapt.py --config configs/dapt_then_finetune.yaml
+#   python scripts/train.py    --config configs/dapt_then_finetune.yaml
+
+project:
+  name: "BBC-news-classification-lab"
+  version: "0.1.0"
+  random_seed: 42
+
+# ── Stage 1: DAPT ──────────────────────────────────────────────────────────────
+dapt:
+  base_model_name: "distilbert-base-uncased" # HF model ID or local path to start MLM from
+  output_dir: "artifacts/dapt/distilbert_domain_mlm" # DAPT checkpoint written here
+  learning_rate: 0.00005
+  per_device_train_batch_size: 16
+  per_device_eval_batch_size: 16
+  num_train_epochs: 3
+  weight_decay: 0.01
+  warmup_ratio: 0.1     # fraction of total steps used for LR warm-up
+  mlm_probability: 0.15 # fraction of tokens randomly masked per step
+  logging_steps: 50
+  save_total_limit: 2   # keep only the 2 most recent checkpoints
+
+# ── Stage 2: Classification fine-tuning ────────────────────────────────────────
+# model.name points at the DAPT checkpoint so train.py continues from it
+model:
+  name: "artifacts/dapt/distilbert_domain_mlm" # must match dapt.output_dir
+  max_length: 512 # max token length passed to the tokenizer
+
+training:
+  output_dir: "artifacts/models/dapt_then_finetune"
+  learning_rate: 0.00002
+  per_device_train_batch_size: 16
+  per_device_eval_batch_size: 16
+  num_train_epochs: 3
+  weight_decay: 0.01
+  warmup_ratio: 0.1 # fraction of total steps used for LR warm-up
+  logging_steps: 50
+  save_total_limit: 2 # keep only the 2 most recent checkpoints
 
 strategy:
-  name: "dapt_then_finetune"
-  # dapt_checkpoint: "artifacts/dapt/checkpoint"  # path to DAPT-adapted model checkpoint
+  name: "full_finetune"
+
+# ── Shared data paths ──────────────────────────────────────────────────────────
+# Used by both run_dapt.py (train_path / val_path / text_column) and train.py
+data:
+  train_path: "data/processed/train.csv"
+  val_path: "data/processed/val.csv"
+  test_path: "data/processed/test.csv"
+  label_mapping_path: "data/processed/label_mapping.json"
+  text_column: "text"
+  label_column: "category"   # human-readable label column (string)
+  label_id_column: "label_id"
+
+# ── Evaluation ─────────────────────────────────────────────────────────────────
+evaluation:
+  model_dir: "artifacts/models/dapt_then_finetune" # directory containing saved model & tokenizer
+  report_dir: "artifacts/reports/dapt_then_finetune" # where metrics/predictions are written
+  per_device_eval_batch_size: 16
+
+# ── Calibration ────────────────────────────────────────────────────────────────
+calibration:
+  model_dir: "artifacts/models/dapt_then_finetune"       # trained model to calibrate
+  calibrator_dir: "artifacts/calibrators/dapt_then_finetune" # where temperature.json is written
+  report_dir: "artifacts/reports/dapt_then_finetune"     # where calibration metrics/bins are written
+  n_bins: 15 # number of confidence bins for ECE
+  per_device_eval_batch_size: 16
+
+# ── Inference ──────────────────────────────────────────────────────────────────
+inference:
+  model_dir: "artifacts/models/dapt_then_finetune"
+  label_mapping_path: "artifacts/models/dapt_then_finetune/label_mapping.json"
+  temperature_path: "artifacts/calibrators/dapt_then_finetune/temperature.json"
+  abstention_threshold: 0.5 # minimum confidence to emit a prediction (0 = never abstain)
+  max_length: 512
+
+# ── Robustness ─────────────────────────────────────────────────────────────────
+robustness:
+  report_dir: "artifacts/reports/dapt_then_finetune/robustness"
+  noise_types:
+    - clean
+    - typos
+    - word_dropout
+    - truncate
+    - remove_punctuation
+  random_seed: 42
+  typo_probability: 0.05
+  dropout_probability: 0.1
+  max_words: 50
+
+logging:
+  level: "INFO"
