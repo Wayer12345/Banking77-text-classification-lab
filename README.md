@@ -14,44 +14,109 @@ This project benchmarks multiple transfer learning approaches on the [BBC News d
 | `lora` | Parameter-efficient fine-tuning via LoRA/PEFT |
 | `dapt_then_finetune` | Domain-adaptive pretraining → classification |
 
-## Quick Start
+## Setup
 
 ```bash
 # Clone the repo
 git clone <repo-url> && cd BBC-news-classification-lab
 
-# Create venv
-python3.12 -m venv .venv
+# Create and activate venv
+python -m venv .venv
 source .venv/bin/activate
 
-# Reproducible frozen environment (recommended)
-pip install -r requirements.txt
-pip install -e .
-
-# Or install directly from pyproject.toml (resolves deps fresh)
-# pip install -e ".[dev]"
-
-# Prepare data (after activating venv)
-make prepare
-
-# Train a model (e.g. full fine-tune)
-make train CFG=configs/full_finetune.yaml
-
-# Evaluate
-make evaluate CFG=configs/full_finetune.yaml
-
-# Serve
-make serve CFG=configs/full_finetune.yaml
+# Install all dependencies
+make install
 ```
 
-## Results
+For a strictly reproducible environment from the pinned `requirements.txt`:
 
-Results and reports are stored in `artifacts/reports/` after running experiments.
+```bash
+make install-frozen
+```
 
-Run the full experiment suite:
+## Common Commands
+
+| Command | Purpose |
+|---|---|
+| `make prepare-data` | Build train/val/test splits |
+| `make train CONFIG=configs/full_finetune.yaml` | Train one strategy |
+| `make evaluate CONFIG=configs/full_finetune.yaml` | Evaluate model on test set |
+| `make analyze-errors CONFIG=configs/full_finetune.yaml` | Generate error analysis |
+| `make calibrate CONFIG=configs/full_finetune.yaml` | Fit temperature scaling |
+| `make robustness CONFIG=configs/full_finetune.yaml` | Run robustness evaluation |
+| `make predict CONFIG=configs/full_finetune.yaml TEXT="..."` | Run local prediction |
+| `make serve CONFIG=configs/full_finetune.yaml` | Start FastAPI service |
+| `make suite` | Run all experiment configs |
+| `make check` | Run formatting, linting, typecheck, tests |
+
+Run `make help` to see the full list of available commands.
+
+## End-to-End Workflow
+
+Train, evaluate, and analyse a single strategy from scratch:
+
+```bash
+make prepare-data
+make train CONFIG=configs/full_finetune.yaml
+make evaluate CONFIG=configs/full_finetune.yaml
+make analyze-errors CONFIG=configs/full_finetune.yaml
+make calibrate CONFIG=configs/full_finetune.yaml
+make robustness CONFIG=configs/full_finetune.yaml
+```
+
+Or run the whole sequence with one command:
+
+```bash
+make pipeline CONFIG=configs/full_finetune.yaml
+```
+
+## Full Benchmark
+
+Run all five strategies end-to-end and aggregate results into a single CSV:
 
 ```bash
 make suite
+```
+
+Results are saved to `artifacts/reports/experiment_summary.csv`.
+
+To skip the training or DAPT step (e.g. when checkpoints already exist):
+
+```bash
+make suite-skip-train
+make suite-skip-dapt
+```
+
+## API Serving
+
+Start the FastAPI inference service:
+
+```bash
+make serve CONFIG=configs/full_finetune.yaml
+```
+
+Send a prediction request:
+
+```bash
+curl -X POST http://localhost:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{"text": "The team won the championship after a dramatic match."}'
+```
+
+Override host and port:
+
+```bash
+make serve CONFIG=configs/full_finetune.yaml HOST=127.0.0.1 PORT=9000
+```
+
+## Quality Checks
+
+```bash
+make check        # format-check + lint + typecheck + test (full CI gate)
+make test         # pytest only
+make lint         # ruff linter only
+make typecheck    # mypy on transferlab/
+make format       # auto-fix formatting with black and ruff
 ```
 
 ## Project Structure
@@ -62,10 +127,10 @@ BBC-news-classification-lab/
 ├── README.md                         # Project overview, quick start, architecture, and results
 ├── pyproject.toml                    # Package metadata, linting, formatting, and test configuration
 ├── requirements.txt                  # Pinned runtime and dev dependencies for reproducible environments
+├── Makefile                          # Short-form commands for running pipelines and common operations
 ├── .env.example                      # Environment variable template for API keys and inference settings
 ├── .gitignore                        # Excludes data, model artifacts, caches, and build outputs
 ├── Dockerfile                        # Container image definition for serving and inference deployment
-├── Makefile                          # Short-form commands for running pipelines and common operations
 │
 ├── transferlab/                      # Core library — importable as `from transferlab.xxx import ...`
 │   ├── __init__.py
@@ -146,25 +211,41 @@ BBC-news-classification-lab/
 │       ├── test_typos.csv            # Test set with character-level noise and simulated typos
 │       └── test_word_dropout.csv     # Test set with random word deletions
 │
-├── artifacts/
+├── artifacts/                        # Generated outputs — not committed
 │   ├── models/                       # Classification checkpoints saved after training
 │   ├── dapt/                         # Domain-adapted encoder checkpoints from MLM pretraining
 │   ├── calibrators/                  # Persisted temperature scaling parameters
 │   └── reports/                      # Metrics, predictions, error analysis, and experiment summaries
 │
 ├── tests/
-│   ├── test_data.py                  # Covers loader, preprocessing, splitting, and label mapping correctness
-│   ├── test_training_smoke.py        # Short training run on a tiny subset to verify the pipeline is not broken
-│   ├── test_metrics.py               # Validates metric computation against known ground-truth inputs
-│   ├── test_calibration.py           # Ensures temperature scaling and ECE calculation behave correctly
-│   ├── test_inference.py             # Checks predictor output schema, probability sums, and abstention logic
-│   └── test_api.py                   # Tests health, readiness, and predict endpoints via TestClient
+│   ├── test_data_loader.py
+│   ├── test_data_preprocessing.py
+│   ├── test_data_splitting.py
+│   ├── test_data_tokenization.py
+│   ├── test_data_robustness.py
+│   ├── test_models_loading.py
+│   ├── test_models_freezing.py
+│   ├── test_models_lora.py
+│   ├── test_training_strategies.py
+│   ├── test_dapt_mlm_trainer.py
+│   ├── test_utils_io.py
+│   ├── test_utils_device.py
+│   ├── test_inference_predictor.py
+│   ├── test_inference_abstention.py
+│   ├── test_api.py
+│   ├── test_train_script.py
+│   ├── test_evaluate_script.py
+│   ├── test_calibrate_script.py
+│   ├── test_run_dapt_script.py
+│   ├── test_evaluate_robustness_script.py
+│   ├── test_prepare_data.py
+│   └── test_run_experiment_suite.py
 │
 └── docs/
-    ├── high-level project design-document.docx      # High-level architecture and design decisions
-    ├── PROJECT_STRUCTURE.md                          # Annotated directory tree
-    ├── step-by-step project implementation.docx     # Incremental implementation guide
-    └── technical tools and specifics.docx           # Frameworks, libraries, and implementation rationale
+    ├── high-level project design-document.docx
+    ├── PROJECT_STRUCTURE.md
+    ├── step-by-step project implementation.docx
+    └── technical tools and specifics.docx
 ```
 
 ## Architecture
@@ -179,3 +260,10 @@ BBC-news-classification-lab/
 | **Calibration** | `transferlab/calibration/` | Temperature scaling + Expected Calibration Error (ECE) |
 | **Inference** | `transferlab/inference/` | Single-text / batch prediction with confidence-based abstention |
 | **Serving** | `transferlab/serving/` | FastAPI REST API with health, readiness, and predict endpoints |
+
+## Notes
+
+- `artifacts/` is not committed to git. All model checkpoints, reports, and calibrators are generated locally.
+- `data/processed/` and `data/robustness/` are generated by `make prepare-data` and `make robustness` respectively.
+- `requirements.txt` contains the pinned frozen environment for exact reproducibility.
+- `pyproject.toml` contains project metadata and direct (unpinned) dependencies used for development installs.
