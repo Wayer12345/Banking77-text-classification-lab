@@ -50,7 +50,15 @@ def fake_tokenizer() -> FakeTokenizer:
 
 @pytest.fixture
 def sample_df() -> pd.DataFrame:
-    return pd.DataFrame({"text": ["BBC news article.", "Sport results today.", "Tech update."]})
+    return pd.DataFrame(
+        {
+            "text": [
+                "I need to dispute a card transaction from last week.",
+                "What are the wire transfer fees for international payments?",
+                "How do I increase my daily transfer limit in the app?",
+            ]
+        }
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -78,7 +86,7 @@ def test_build_mlm_dataset_success(
 
 
 def test_build_mlm_dataset_drops_empty_texts(fake_tokenizer: FakeTokenizer) -> None:
-    df = pd.DataFrame({"text": ["", "   ", "Valid article text."]})
+    df = pd.DataFrame({"text": ["", "   ", "Valid customer support utterance."]})
 
     dataset = build_mlm_dataset(df, fake_tokenizer)
 
@@ -99,7 +107,7 @@ def test_build_mlm_dataset_empty_dataframe(fake_tokenizer: FakeTokenizer) -> Non
 
 
 def test_build_mlm_dataset_missing_text_column(fake_tokenizer: FakeTokenizer) -> None:
-    df = pd.DataFrame({"body": ["Some article text."]})
+    df = pd.DataFrame({"body": ["Some customer query text."]})
 
     with pytest.raises(ValueError, match="(?i)(text|column|available)"):
         build_mlm_dataset(df, fake_tokenizer, text_column="text")

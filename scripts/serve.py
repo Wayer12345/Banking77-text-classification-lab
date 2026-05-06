@@ -1,4 +1,4 @@
-"""CLI entrypoint for the BBC-news classification FastAPI serving layer.
+"""CLI entrypoint for the Banking77 operations classification FastAPI serving layer.
 
 Reads a YAML config, resolves predictor settings, and launches uvicorn.
 No ML logic here — model construction is delegated to ``create_app``.
@@ -118,7 +118,7 @@ def resolve_predictor_settings(
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Launch the BBC-news classification FastAPI service.",
+        description="Launch the Banking77 operations classification FastAPI service.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(

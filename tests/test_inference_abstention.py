@@ -45,18 +45,18 @@ def test_should_abstain_rejects_invalid_threshold(threshold: float):
 
 
 def test_apply_abstention_returns_abstain_label():
-    result = apply_abstention(label="sport", confidence=0.4, threshold=0.5)
+    result = apply_abstention(label="card_arrival", confidence=0.4, threshold=0.5)
     assert result == ("ABSTAIN", True)
 
 
 def test_apply_abstention_keeps_label_when_confident():
-    result = apply_abstention(label="sport", confidence=0.9, threshold=0.5)
-    assert result == ("sport", False)
+    result = apply_abstention(label="card_arrival", confidence=0.9, threshold=0.5)
+    assert result == ("card_arrival", False)
 
 
 def test_apply_abstention_supports_custom_abstain_label():
     result = apply_abstention(
-        label="sport", confidence=0.4, threshold=0.5, abstain_label="uncertain"
+        label="card_arrival", confidence=0.4, threshold=0.5, abstain_label="uncertain"
     )
     assert result == ("uncertain", True)
 
@@ -67,7 +67,7 @@ def test_apply_abstention_supports_custom_abstain_label():
 
 
 def test_validate_probability_distribution_success():
-    validate_probability_distribution({"business": 0.2, "sport": 0.7, "tech": 0.1})
+    validate_probability_distribution({"balance": 0.2, "card_arrival": 0.7, "transfer_fee": 0.1})
 
 
 def test_validate_probability_distribution_rejects_empty_dict():
@@ -100,8 +100,10 @@ def test_validate_probability_distribution_allows_small_tolerance():
 
 
 def test_get_top_prediction_success():
-    label, confidence = get_top_prediction({"business": 0.2, "sport": 0.7, "tech": 0.1})
-    assert label == "sport"
+    label, confidence = get_top_prediction(
+        {"balance": 0.2, "card_arrival": 0.7, "transfer_fee": 0.1}
+    )
+    assert label == "card_arrival"
     assert confidence == 0.7
 
 
@@ -117,29 +119,29 @@ def test_get_top_prediction_validates_probabilities():
 
 def test_predict_with_abstention_confident():
     result = predict_with_abstention(
-        probabilities={"business": 0.1, "sport": 0.8, "tech": 0.1},
+        probabilities={"balance": 0.1, "card_arrival": 0.8, "transfer_fee": 0.1},
         threshold=0.5,
     )
-    assert result["label"] == "sport"
-    assert result["raw_label"] == "sport"
+    assert result["label"] == "card_arrival"
+    assert result["raw_label"] == "card_arrival"
     assert result["confidence"] == 0.8
     assert result["abstained"] is False
 
 
 def test_predict_with_abstention_abstained():
     result = predict_with_abstention(
-        probabilities={"business": 0.3, "sport": 0.4, "tech": 0.3},
+        probabilities={"balance": 0.3, "card_arrival": 0.4, "transfer_fee": 0.3},
         threshold=0.5,
     )
     assert result["label"] == "ABSTAIN"
-    assert result["raw_label"] == "sport"
+    assert result["raw_label"] == "card_arrival"
     assert result["confidence"] == 0.4
     assert result["abstained"] is True
 
 
 def test_predict_with_abstention_custom_abstain_label():
     result = predict_with_abstention(
-        probabilities={"business": 0.3, "sport": 0.4, "tech": 0.3},
+        probabilities={"balance": 0.3, "card_arrival": 0.4, "transfer_fee": 0.3},
         threshold=0.5,
         abstain_label="uncertain",
     )

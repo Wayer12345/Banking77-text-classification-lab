@@ -36,7 +36,7 @@ inference:
   model_dir: "artifacts/models/full_finetune" # directory containing saved model & tokenizer
   label_mapping_path: "data/processed/label_mapping.json"
   # temperature_path: "artifacts/calibrators/full_finetune/temperature.json"  # optional, for calibrated inference
-  abstention_threshold: 0.5 # minimum confidence to emit a prediction (0 = never abstain)
+  abstention_threshold: 0.1 # minimum confidence to emit a prediction (0 = never abstain)
   max_length: 512 # max token length passed to the tokenizer
 
 calibration:

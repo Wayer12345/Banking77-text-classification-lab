@@ -27,11 +27,11 @@ def _make_dataframe() -> pd.DataFrame:
     return pd.DataFrame(
         {
             "text": [
-                "Breaking news from the UK parliament today.",
-                "Scientists discover a new species in the Amazon.",
-                "Stock markets rally after positive earnings reports.",
+                "I still have not received my new debit card and it should have arrived already.",
+                "Can you explain why my international wire transfer fee was higher than usual?",
+                "What is my checking account balance after yesterday's salary deposit?",
             ],
-            "category": ["politics", "science", "finance"],
+            "category": ["card_arrival", "transfer_fee", "balance"],
             "label_id": [0, 1, 2],
         }
     )
@@ -133,7 +133,7 @@ def test_remove_punctuation() -> None:
 
 
 def test_corrupt_text_clean_returns_original() -> None:
-    text = "Some article text here."
+    text = "Some customer banking query text here."
     assert corrupt_text(text, noise_type="clean") == text
 
 

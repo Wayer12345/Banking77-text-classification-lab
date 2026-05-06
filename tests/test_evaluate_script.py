@@ -30,14 +30,20 @@ def _make_config(tmp_path: Path) -> dict[str, Any]:
     test_csv = tmp_path / "test.csv"
     pd.DataFrame(
         {
-            "text": ["article about business", "article about sport", "article about tech"],
-            "category": ["business", "sport", "tech"],
+            "text": [
+                "What is my savings account balance?",
+                "When will my replacement card arrive?",
+                "Why was I charged this international transfer fee?",
+            ],
+            "category": ["balance", "card_arrival", "transfer_fee"],
             "label_id": [0, 1, 2],
         }
     ).to_csv(test_csv, index=False)
 
     label_mapping = tmp_path / "label_mapping.json"
-    label_mapping.write_text(json.dumps({"business": 0, "sport": 1, "tech": 2}), encoding="utf-8")
+    label_mapping.write_text(
+        json.dumps({"balance": 0, "card_arrival": 1, "transfer_fee": 2}), encoding="utf-8"
+    )
 
     report_dir = tmp_path / "reports"
 
@@ -66,11 +72,13 @@ def _make_config(tmp_path: Path) -> dict[str, Any]:
 
 def test_load_label_mapping_success(tmp_path: Path) -> None:
     mapping_file = tmp_path / "label_mapping.json"
-    mapping_file.write_text(json.dumps({"business": 0, "sport": 1, "tech": 2}), encoding="utf-8")
+    mapping_file.write_text(
+        json.dumps({"balance": 0, "card_arrival": 1, "transfer_fee": 2}), encoding="utf-8"
+    )
 
     result = load_label_mapping(mapping_file)
 
-    assert result == {"business": 0, "sport": 1, "tech": 2}
+    assert result == {"balance": 0, "card_arrival": 1, "transfer_fee": 2}
 
 
 def test_load_label_mapping_missing_file(tmp_path: Path) -> None:
@@ -88,7 +96,7 @@ def test_load_label_mapping_empty_mapping(tmp_path: Path) -> None:
 
 def test_load_label_mapping_non_contiguous_ids(tmp_path: Path) -> None:
     mapping_file = tmp_path / "label_mapping.json"
-    mapping_file.write_text(json.dumps({"business": 0, "sport": 2}), encoding="utf-8")
+    mapping_file.write_text(json.dumps({"balance": 0, "card_arrival": 2}), encoding="utf-8")
 
     with pytest.raises(ValueError, match="contiguous"):
         load_label_mapping(mapping_file)
@@ -107,16 +115,16 @@ def test_save_evaluation_artifacts(tmp_path: Path) -> None:
         {
             "text": ["text 1", "text 2"],
             "true_label_id": [0, 1],
-            "true_label": ["business", "sport"],
+            "true_label": ["balance", "card_arrival"],
             "predicted_label_id": [0, 1],
-            "predicted_label": ["business", "sport"],
+            "predicted_label": ["balance", "card_arrival"],
             "confidence": [0.9, 0.8],
             "correct": [True, True],
         }
     )
     classification_report = {
-        "business": {"precision": 1.0, "recall": 1.0, "f1-score": 1.0, "support": 1},
-        "sport": {"precision": 1.0, "recall": 1.0, "f1-score": 1.0, "support": 1},
+        "balance": {"precision": 1.0, "recall": 1.0, "f1-score": 1.0, "support": 1},
+        "card_arrival": {"precision": 1.0, "recall": 1.0, "f1-score": 1.0, "support": 1},
         "accuracy": 1.0,
     }
 
@@ -145,7 +153,7 @@ def test_save_evaluation_artifacts(tmp_path: Path) -> None:
     saved_report = json.loads(
         (report_dir / "classification_report.json").read_text(encoding="utf-8")
     )
-    assert "business" in saved_report
+    assert "balance" in saved_report
     assert saved_report["accuracy"] == pytest.approx(1.0)
 
 
@@ -203,9 +211,9 @@ def test_run_evaluation_smoke_with_monkeypatch(
     fake_prediction_output = MagicMock()
     fake_prediction_output.predictions = np.array(
         [
-            [3.0, 1.0, 0.0],  # argmax → 0 (business), true=0 ✓
-            [0.0, 3.0, 1.0],  # argmax → 1 (sport),    true=1 ✓
-            [0.0, 1.0, 3.0],  # argmax → 2 (tech),     true=2 ✓
+            [3.0, 1.0, 0.0],  # argmax → 0 (balance), true=0 ✓
+            [0.0, 3.0, 1.0],  # argmax → 1 (card_arrival), true=1 ✓
+            [0.0, 1.0, 3.0],  # argmax → 2 (transfer_fee), true=2 ✓
         ]
     )
     fake_prediction_output.label_ids = np.array([0, 1, 2])

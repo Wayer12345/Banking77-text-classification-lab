@@ -5,8 +5,8 @@
 ## 0. Создать каркас проекта
 
 ```bash
-mkdir BBC-news-classification-lab
-cd BBC-news-classification-lab
+mkdir Banking77-text-classification-lab
+cd Banking77-text-classification-lab
 ```
 
 Создать структуру:

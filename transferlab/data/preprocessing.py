@@ -1,4 +1,4 @@
-"""Text and label preprocessing utilities for BBC topic classification."""
+"""Text and label preprocessing utilities for Banking77 intents classification."""
 
 from __future__ import annotations
 

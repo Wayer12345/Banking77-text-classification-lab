@@ -340,9 +340,9 @@ def test_default_configs_include_all_strategies() -> None:
         "dapt_then_finetune",
     ]
     for strategy in strategies:
-        assert any(
-            strategy in cfg for cfg in _DEFAULT_CONFIGS
-        ), f"Strategy '{strategy}' not found in _DEFAULT_CONFIGS: {_DEFAULT_CONFIGS}"
+        assert any(strategy in cfg for cfg in _DEFAULT_CONFIGS), (
+            f"Strategy '{strategy}' not found in _DEFAULT_CONFIGS: {_DEFAULT_CONFIGS}"
+        )
 
 
 # ---------------------------------------------------------------------------

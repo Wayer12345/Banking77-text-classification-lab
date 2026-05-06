@@ -31,12 +31,16 @@ def _make_config(tmp_path: Path) -> dict[str, Any]:
     output_dir = tmp_path / "output"
 
     pd.DataFrame(
-        {"text": ["hello world", "foo bar"], "category": ["sport", "tech"], "label_id": [0, 1]}
+        {
+            "text": ["hello world", "foo bar"],
+            "category": ["card_arrival", "transfer_fee"],
+            "label_id": [0, 1],
+        }
     ).to_csv(train_csv, index=False)
-    pd.DataFrame({"text": ["baz qux"], "category": ["sport"], "label_id": [0]}).to_csv(
+    pd.DataFrame({"text": ["baz qux"], "category": ["card_arrival"], "label_id": [0]}).to_csv(
         val_csv, index=False
     )
-    label_mapping.write_text(json.dumps({"sport": 0, "tech": 1}), encoding="utf-8")
+    label_mapping.write_text(json.dumps({"card_arrival": 0, "transfer_fee": 1}), encoding="utf-8")
 
     return {
         "project": {"random_seed": 42},
@@ -69,11 +73,13 @@ def _make_config(tmp_path: Path) -> dict[str, Any]:
 
 def test_load_label_mapping_success(tmp_path: Path) -> None:
     mapping_file = tmp_path / "label_mapping.json"
-    mapping_file.write_text(json.dumps({"business": 0, "sport": 1, "tech": 2}), encoding="utf-8")
+    mapping_file.write_text(
+        json.dumps({"balance": 0, "card_arrival": 1, "transfer_fee": 2}), encoding="utf-8"
+    )
 
     result = load_label_mapping(mapping_file)
 
-    assert result == {"business": 0, "sport": 1, "tech": 2}
+    assert result == {"balance": 0, "card_arrival": 1, "transfer_fee": 2}
 
 
 def test_load_label_mapping_missing_file(tmp_path: Path) -> None:
@@ -91,7 +97,7 @@ def test_load_label_mapping_empty_mapping(tmp_path: Path) -> None:
 
 def test_load_label_mapping_non_contiguous_ids(tmp_path: Path) -> None:
     mapping_file = tmp_path / "label_mapping.json"
-    mapping_file.write_text(json.dumps({"business": 0, "sport": 2}), encoding="utf-8")
+    mapping_file.write_text(json.dumps({"balance": 0, "card_arrival": 2}), encoding="utf-8")
 
     with pytest.raises(ValueError, match="contiguous"):
         load_label_mapping(mapping_file)
@@ -99,7 +105,7 @@ def test_load_label_mapping_non_contiguous_ids(tmp_path: Path) -> None:
 
 def test_load_label_mapping_invalid_id_type(tmp_path: Path) -> None:
     mapping_file = tmp_path / "label_mapping.json"
-    mapping_file.write_text(json.dumps({"business": "bad"}), encoding="utf-8")
+    mapping_file.write_text(json.dumps({"balance": "bad"}), encoding="utf-8")
 
     with pytest.raises(ValueError, match="not int-compatible"):
         load_label_mapping(mapping_file)
@@ -112,7 +118,9 @@ def test_load_label_mapping_invalid_id_type(tmp_path: Path) -> None:
 
 def test_save_training_artifacts(tmp_path: Path) -> None:
     label_mapping_src = tmp_path / "label_mapping.json"
-    label_mapping_src.write_text(json.dumps({"sport": 0, "tech": 1}), encoding="utf-8")
+    label_mapping_src.write_text(
+        json.dumps({"card_arrival": 0, "transfer_fee": 1}), encoding="utf-8"
+    )
 
     output_dir = tmp_path / "artifacts"
     config: dict[str, Any] = {
@@ -362,9 +370,9 @@ def test_run_training_uses_model_returned_by_strategy(
 
     run_training(config)
 
-    assert (
-        captured["trainer_model"] is strategy_model
-    ), "build_trainer should receive the model returned by apply_training_strategy"
+    assert captured["trainer_model"] is strategy_model, (
+        "build_trainer should receive the model returned by apply_training_strategy"
+    )
     assert captured["trainer_model"] is not original_model
 
 
@@ -376,7 +384,9 @@ def test_run_training_uses_model_returned_by_strategy(
 def test_save_training_artifacts_saves_strategy_summary(tmp_path: Path) -> None:
     """strategy_summary.json is written when strategy_summary is provided."""
     label_mapping_src = tmp_path / "label_mapping.json"
-    label_mapping_src.write_text(json.dumps({"sport": 0, "tech": 1}), encoding="utf-8")
+    label_mapping_src.write_text(
+        json.dumps({"card_arrival": 0, "transfer_fee": 1}), encoding="utf-8"
+    )
 
     output_dir = tmp_path / "artifacts"
     config: dict[str, Any] = {

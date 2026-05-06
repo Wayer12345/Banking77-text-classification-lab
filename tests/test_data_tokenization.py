@@ -25,11 +25,11 @@ def sample_dataframe() -> pd.DataFrame:
     return pd.DataFrame(
         {
             "text": [
-                "BBC reports new technology news.",
-                "The team won the match.",
-                "Economy grows in the third quarter.",
+                "Why was my contactless payment declined at the store?",
+                "When should I expect my new debit card to arrive?",
+                "Can you confirm my savings account balance after my deposit?",
             ],
-            "category": ["tech", "sport", "business"],
+            "category": ["transfer_fee", "card_arrival", "balance"],
             "label_id": [0, 1, 2],
         }
     )
@@ -51,7 +51,10 @@ def test_build_tokenizer_returns_tokenizer(tokenizer: PreTrainedTokenizerBase) -
 
 
 def test_tokenize_texts_success(tokenizer: PreTrainedTokenizerBase) -> None:
-    texts = ["BBC reports new technology news.", "The team won the match."]
+    texts = [
+        "Why was my contactless payment declined at the store?",
+        "When should I expect my new debit card to arrive?",
+    ]
     result = tokenize_texts(texts, tokenizer)
 
     assert isinstance(result, BatchEncoding)
@@ -68,9 +71,9 @@ def test_tokenize_texts_does_not_pad_by_default(tokenizer: PreTrainedTokenizerBa
     result = tokenize_texts(texts, tokenizer)
 
     lengths = [len(ids) for ids in result["input_ids"]]
-    assert (
-        lengths[0] != lengths[1]
-    ), "Expected different sequence lengths (padding=False), but got equal lengths."
+    assert lengths[0] != lengths[1], (
+        "Expected different sequence lengths (padding=False), but got equal lengths."
+    )
 
 
 def test_tokenize_texts_truncates_to_max_length(tokenizer: PreTrainedTokenizerBase) -> None:
@@ -119,7 +122,7 @@ def test_tokenize_dataframe_success(
 
 
 def test_tokenize_dataframe_missing_columns(tokenizer: PreTrainedTokenizerBase) -> None:
-    df = pd.DataFrame({"body": ["Some article."], "label_id": [0]})
+    df = pd.DataFrame({"body": ["Some customer query."], "label_id": [0]})
     with pytest.raises(ValueError, match="(?i)(missing|available)"):
         tokenize_dataframe(df, tokenizer)
 
@@ -192,7 +195,7 @@ def test_data_collator_pads_batch_dynamically(tokenizer: PreTrainedTokenizerBase
     batch = collator(examples)
 
     padded_lengths = [len(ids) for ids in batch["input_ids"].tolist()]
-    assert (
-        len(set(padded_lengths)) == 1
-    ), "All sequences in batch should have equal length after padding."
+    assert len(set(padded_lengths)) == 1, (
+        "All sequences in batch should have equal length after padding."
+    )
     assert "attention_mask" in batch

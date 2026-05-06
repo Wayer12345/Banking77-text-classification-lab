@@ -10,7 +10,10 @@ from transferlab.data.loader import load_raw_dataset
 
 def test_load_raw_dataset_success(tmp_path: Path) -> None:
     csv_path = tmp_path / "dataset.csv"
-    csv_path.write_text("category,text\nbusiness,Market news\nsport,Match report\n")
+    csv_path.write_text(
+        "category,text\nbalance,What is my checking account balance?\n"
+        "card_arrival,When will my new debit card be delivered?\n"
+    )
 
     dataframe = load_raw_dataset(csv_path)
 
@@ -49,7 +52,7 @@ def test_load_raw_dataset_directory_instead_of_file(tmp_path: Path) -> None:
 
 def test_load_raw_dataset_text_column_contains_only_nan(tmp_path: Path) -> None:
     csv_path = tmp_path / "text_nan.csv"
-    csv_path.write_text("category,text\nbusiness,\nsport,\n")
+    csv_path.write_text("category,text\nbalance,\ncard_arrival,\n")
 
     with pytest.raises(ValueError, match="contains only NaN values"):
         load_raw_dataset(csv_path)
@@ -57,7 +60,7 @@ def test_load_raw_dataset_text_column_contains_only_nan(tmp_path: Path) -> None:
 
 def test_load_raw_dataset_label_column_contains_only_nan(tmp_path: Path) -> None:
     csv_path = tmp_path / "label_nan.csv"
-    csv_path.write_text("category,text\n,News item one\n,News item two\n")
+    csv_path.write_text("category,text\n,Customer query one\n,Customer query two\n")
 
     with pytest.raises(ValueError, match="contains only NaN values"):
         load_raw_dataset(csv_path)

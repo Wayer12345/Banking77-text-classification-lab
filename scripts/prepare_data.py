@@ -1,4 +1,4 @@
-"""Run end-to-end data preparation pipeline for BBC news classification."""
+"""Run end-to-end data preparation pipeline for Banking77 operations classification."""
 
 from __future__ import annotations
 
@@ -101,7 +101,7 @@ def run_prepare_data(config: dict[str, Any]) -> None:
 
 def main() -> None:
     """CLI entrypoint for data preparation pipeline."""
-    parser = argparse.ArgumentParser(description="Prepare BBC dataset for model training.")
+    parser = argparse.ArgumentParser(description="Prepare Banking77 dataset for model training.")
     parser.add_argument(
         "--config",
         type=str,

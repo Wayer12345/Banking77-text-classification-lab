@@ -51,8 +51,12 @@ def _make_config(
 def _write_val_csv(path: Path) -> None:
     df = pd.DataFrame(
         {
-            "text": ["Article one", "Article two", "Article three"],
-            "category": ["business", "sport", "tech"],
+            "text": [
+                "What is my checking account balance?",
+                "When will my replacement card arrive?",
+                "Explain this fee on my wire transfer statement.",
+            ],
+            "category": ["balance", "card_arrival", "transfer_fee"],
             "label_id": [0, 1, 2],
         }
     )

@@ -1,4 +1,4 @@
-"""Runtime inference layer for BBC-news classification.
+"""Runtime inference layer for Banking77 intents classification.
 
 Loads a fine-tuned model, tokenizer, and optional calibration artefacts,
 then exposes ``predict`` and ``predict_batch`` for single and bulk inference.

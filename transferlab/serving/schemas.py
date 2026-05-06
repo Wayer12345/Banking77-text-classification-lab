@@ -1,4 +1,4 @@
-"""Pydantic request/response schemas for the BBC-news classification API.
+"""Pydantic request/response schemas for the Banking77 intents classification API.
 
 No FastAPI or ML library imports here — pure schema definitions only.
 """

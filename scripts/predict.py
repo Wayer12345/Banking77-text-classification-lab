@@ -29,7 +29,7 @@ from transferlab.utils.logging import setup_logging
 
 logger = logging.getLogger(__name__)
 
-_DEFAULT_ABSTENTION_THRESHOLD = 0.5
+_DEFAULT_ABSTENTION_THRESHOLD = 0.1
 _DEFAULT_MAX_LENGTH = 512
 
 
@@ -177,7 +177,7 @@ def run_prediction(
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Run local inference with a trained BBC-news classification model.",
+        description="Run local inference with a trained classification model.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(

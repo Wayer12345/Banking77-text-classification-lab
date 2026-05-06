@@ -1,4 +1,4 @@
-# Inference/serving image for TransferLab BBC-news classifier.
+# Inference/serving image for TransferLab Banking77 intents classifier.
 # Training is NOT performed here. Artifacts and data are mounted as volumes at runtime.
 
 FROM python:3.12-slim

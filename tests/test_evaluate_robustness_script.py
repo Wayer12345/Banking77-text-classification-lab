@@ -24,20 +24,20 @@ from scripts.evaluate_robustness import (
 # Helpers
 # ---------------------------------------------------------------------------
 
-_PREDICT_RESULT_SPORT: dict[str, Any] = {
-    "label": "sport",
-    "raw_label": "sport",
+_PREDICT_RESULT_CARD_ARRIVAL: dict[str, Any] = {
+    "label": "card_arrival",
+    "raw_label": "card_arrival",
     "confidence": 0.9,
     "abstained": False,
-    "probabilities": {"sport": 0.9, "business": 0.1},
+    "probabilities": {"card_arrival": 0.9, "balance": 0.1},
 }
 
 _PREDICT_RESULT_ABSTAINED: dict[str, Any] = {
     "label": "abstained",
-    "raw_label": "sport",
+    "raw_label": "card_arrival",
     "confidence": 0.3,
     "abstained": True,
-    "probabilities": {"sport": 0.3, "business": 0.7},
+    "probabilities": {"card_arrival": 0.3, "balance": 0.7},
 }
 
 _EXPECTED_PREDICTIONS_COLUMNS = {
@@ -59,18 +59,22 @@ _REQUIRED_METRICS = {"accuracy_all", "coverage", "abstention_rate"}
 def _make_clean_dataframe() -> pd.DataFrame:
     return pd.DataFrame(
         {
-            "text": ["Sport is great", "Another sport story", "More sport news"],
-            "category": ["sport", "sport", "sport"],
+            "text": [
+                "When will my replacement card arrive?",
+                "I still have not received my new debit card.",
+                "Can you confirm delivery tracking for my card?",
+            ],
+            "category": ["card_arrival", "card_arrival", "card_arrival"],
             "label_id": [1, 1, 1],
         }
     )
 
 
-class _SportPredictor:
-    """Always predicts 'sport' without abstaining."""
+class _CardArrivalPredictor:
+    """Always predicts 'card_arrival' without abstaining."""
 
     def predict(self, text: str) -> dict[str, Any]:
-        return _PREDICT_RESULT_SPORT.copy()
+        return _PREDICT_RESULT_CARD_ARRIVAL.copy()
 
 
 class _AbstainPredictor:
@@ -87,7 +91,7 @@ class _AbstainPredictor:
 
 def test_evaluate_noise_variant_success_with_fake_predictor() -> None:
     df = _make_clean_dataframe()
-    predictor = _SportPredictor()
+    predictor = _CardArrivalPredictor()
 
     metrics, predictions_df = evaluate_noise_variant(
         predictor=predictor,  # type: ignore[arg-type]
@@ -103,14 +107,14 @@ def test_evaluate_noise_variant_success_with_fake_predictor() -> None:
     )
 
     # Required keys present.
-    assert _REQUIRED_METRICS.issubset(
-        metrics.keys()
-    ), f"Missing keys: {_REQUIRED_METRICS - metrics.keys()}"
+    assert _REQUIRED_METRICS.issubset(metrics.keys()), (
+        f"Missing keys: {_REQUIRED_METRICS - metrics.keys()}"
+    )
 
     # Predictions DataFrame columns correct.
-    assert _EXPECTED_PREDICTIONS_COLUMNS.issubset(
-        set(predictions_df.columns)
-    ), f"Missing columns: {_EXPECTED_PREDICTIONS_COLUMNS - set(predictions_df.columns)}"
+    assert _EXPECTED_PREDICTIONS_COLUMNS.issubset(set(predictions_df.columns)), (
+        f"Missing columns: {_EXPECTED_PREDICTIONS_COLUMNS - set(predictions_df.columns)}"
+    )
     assert len(predictions_df) == len(df)
 
     # All rows predicted correctly → accuracy_all == 1.0
@@ -145,9 +149,9 @@ def test_evaluate_noise_variant_handles_abstentions() -> None:
 
     assert metrics["coverage"] == pytest.approx(0.0)
     assert metrics["abstention_rate"] == pytest.approx(1.0)
-    assert math.isnan(
-        metrics["accuracy_covered"]
-    ), "accuracy_covered should be NaN when all predictions are abstained"
+    assert math.isnan(metrics["accuracy_covered"]), (
+        "accuracy_covered should be NaN when all predictions are abstained"
+    )
     # Must not raise.
     assert len(predictions_df) == len(df)
 
@@ -170,9 +174,9 @@ def test_save_robustness_artifacts(tmp_path: Path) -> None:
 
     predictions_df = pd.DataFrame(
         {
-            "text": ["Sport is great"],
-            "true_label": ["sport"],
-            "predicted_label": ["sport"],
+            "text": ["When will my replacement card arrive?"],
+            "true_label": ["card_arrival"],
+            "predicted_label": ["card_arrival"],
             "correct": [True],
         }
     )
@@ -234,11 +238,11 @@ class _FakePredictor:
 
     def predict(self, text: str) -> dict[str, Any]:
         return {
-            "label": "sport",
-            "raw_label": "sport",
+            "label": "card_arrival",
+            "raw_label": "card_arrival",
             "confidence": 0.9,
             "abstained": False,
-            "probabilities": {"sport": 0.9, "business": 0.1},
+            "probabilities": {"card_arrival": 0.9, "balance": 0.1},
         }
 
 
@@ -249,8 +253,12 @@ def test_run_robustness_evaluation_smoke_with_monkeypatch(
     test_csv = tmp_path / "test.csv"
     pd.DataFrame(
         {
-            "text": ["Sport is great", "Another sport story", "News today"],
-            "category": ["sport", "sport", "sport"],
+            "text": [
+                "When will my replacement card arrive?",
+                "I still have not received my new debit card.",
+                "Why does my balance look wrong after my deposit?",
+            ],
+            "category": ["card_arrival", "card_arrival", "card_arrival"],
             "label_id": [1, 1, 1],
         }
     ).to_csv(test_csv, index=False)
@@ -259,7 +267,7 @@ def test_run_robustness_evaluation_smoke_with_monkeypatch(
     model_dir.mkdir()
 
     label_mapping = tmp_path / "label_mapping.json"
-    label_mapping.write_text(json.dumps({"sport": 0, "business": 1}))
+    label_mapping.write_text(json.dumps({"card_arrival": 0, "balance": 1}))
 
     report_dir = tmp_path / "reports"
 

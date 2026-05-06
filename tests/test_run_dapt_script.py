@@ -28,8 +28,10 @@ def _make_config(tmp_path: Path) -> dict[str, Any]:
     val_csv = tmp_path / "val.csv"
     output_dir = tmp_path / "dapt_output"
 
-    pd.DataFrame({"text": ["Article one.", "Article two."]}).to_csv(train_csv, index=False)
-    pd.DataFrame({"text": ["Val article."]}).to_csv(val_csv, index=False)
+    pd.DataFrame({"text": ["Customer query one.", "Customer query two."]}).to_csv(
+        train_csv, index=False
+    )
+    pd.DataFrame({"text": ["Validation customer query."]}).to_csv(val_csv, index=False)
 
     return {
         "project": {"random_seed": 42},

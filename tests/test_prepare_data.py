@@ -42,16 +42,16 @@ def _make_base_config(tmp_path: Path, raw_path: Path) -> dict[str, Any]:
     }
 
 
-def _write_bbc_like_csv(csv_path: Path) -> None:
+def _write_banking77_like_csv(csv_path: Path) -> None:
     rows: list[dict[str, str]] = []
-    categories = ("business", "sport", "tech")
+    categories = ("balance", "card_arrival", "transfer_fee")
     for category in categories:
         for idx in range(10):
             rows.append(
                 {
                     "category": category,
                     "text": (
-                        f"{category} news story {idx}: this example sentence is long "
+                        f"{category} customer query {idx}: this example sentence is long "
                         "enough for cleaning thresholds."
                     ),
                 }
@@ -63,7 +63,7 @@ def test_load_yaml_config_success(tmp_path: Path) -> None:
     config_path = tmp_path / "config.yaml"
     expected = {
         "project": {"random_seed": 7},
-        "data": {"raw_path": "data/raw/bbc-text.csv"},
+        "data": {"raw_path": "data/raw/banking77-text.csv"},
     }
     config_path.write_text(yaml.safe_dump(expected), encoding="utf-8")
 
@@ -71,7 +71,7 @@ def test_load_yaml_config_success(tmp_path: Path) -> None:
 
     assert isinstance(loaded, dict)
     assert loaded["project"]["random_seed"] == 7
-    assert loaded["data"]["raw_path"] == "data/raw/bbc-text.csv"
+    assert loaded["data"]["raw_path"] == "data/raw/banking77-text.csv"
 
 
 def test_load_yaml_config_missing_file(tmp_path: Path) -> None:
@@ -92,8 +92,8 @@ def test_load_yaml_config_empty_yaml(tmp_path: Path) -> None:
 def test_run_prepare_data_end_to_end(tmp_path: Path) -> None:
     raw_dir = tmp_path / "data" / "raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
-    raw_csv = raw_dir / "bbc-text.csv"
-    _write_bbc_like_csv(raw_csv)
+    raw_csv = raw_dir / "banking77-text.csv"
+    _write_banking77_like_csv(raw_csv)
 
     config = _make_base_config(tmp_path=tmp_path, raw_path=raw_csv)
     run_prepare_data(config)
@@ -123,7 +123,7 @@ def test_run_prepare_data_end_to_end(tmp_path: Path) -> None:
 
     with label_mapping_path.open("r", encoding="utf-8") as mapping_file:
         label_mapping = json.load(mapping_file)
-    assert set(label_mapping.keys()) == {"business", "sport", "tech"}
+    assert set(label_mapping.keys()) == {"balance", "card_arrival", "transfer_fee"}
 
     assert "Unnamed: 0" not in train_df.columns
     assert "Unnamed: 0" not in val_df.columns
@@ -133,43 +133,43 @@ def test_run_prepare_data_end_to_end(tmp_path: Path) -> None:
 def test_run_prepare_data_applies_cleaning(tmp_path: Path) -> None:
     raw_dir = tmp_path / "data" / "raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
-    raw_csv = raw_dir / "bbc-text.csv"
+    raw_csv = raw_dir / "banking77-text.csv"
 
-    duplicate_text = "Breaking &amp; market <b>NEWS</b> at https://example.com now."
+    duplicate_text = "Urgent &amp; balance <b>ALERT</b> at https://example.com now."
     rows = [
-        {"category": "BUSINESS", "text": duplicate_text},
-        {"category": "BUSINESS", "text": duplicate_text},
+        {"category": "BALANCE", "text": duplicate_text},
+        {"category": "BALANCE", "text": duplicate_text},
         {
-            "category": "BUSINESS",
-            "text": "Stocks <div>jump</div> after report at https://finance.example/news update.",
+            "category": "BALANCE",
+            "text": "Balance <div>updated</div> after transfer at https://bank.example/status page.",
         },
         {
-            "category": "BUSINESS",
-            "text": "Trade data shows    strong growth in local regions today.",
+            "category": "BALANCE",
+            "text": "Statement export shows    pending charges across linked accounts today.",
         },
         {
-            "category": "SPORT",
-            "text": " Team   wins \x00big   final\twith great confidence and style. ",
+            "category": "CARD_ARRIVAL",
+            "text": " Team   ships \x00replacement   card\twith tracking details and SMS alerts. ",
         },
         {
-            "category": "SPORT",
-            "text": "Coach says <b>focus</b> and hard work made the difference this season.",
+            "category": "CARD_ARRIVAL",
+            "text": "Agent says <b>signature</b> is required when the courier delivers the envelope.",
         },
         {
-            "category": "SPORT",
-            "text": ("Fans gather at www.sport.example before the game and celebrate loudly."),
+            "category": "CARD_ARRIVAL",
+            "text": ("Customers queue at www.bank.example before branch closing on Friday."),
         },
         {
-            "category": "TECH",
-            "text": "New devices <i>launch</i> with updates at www.example.org this week.",
+            "category": "TRANSFER_FEE",
+            "text": "International wires <i>post</i> with fees listed at www.example.org this week.",
         },
         {
-            "category": "TECH",
-            "text": "AI tools improve workflows in teams across multiple industries today.",
+            "category": "TRANSFER_FEE",
+            "text": "Fee schedules update after policy changes for overseas transfers today.",
         },
         {
-            "category": "TECH",
-            "text": "Chip makers reveal roadmap after keynote and analyst questions.",
+            "category": "TRANSFER_FEE",
+            "text": "Currency desks publish spreads after the central bank announcement.",
         },
     ]
     pd.DataFrame(rows).to_csv(raw_csv, index=False)
@@ -190,7 +190,7 @@ def test_run_prepare_data_applies_cleaning(tmp_path: Path) -> None:
     test_df = pd.read_csv(Path(config["output"]["test_path"]))
     combined = pd.concat([train_df, val_df, test_df], ignore_index=True)
 
-    assert set(combined["category"].unique()) == {"business", "sport", "tech"}
+    assert set(combined["category"].unique()) == {"balance", "card_arrival", "transfer_fee"}
 
     all_text = " ".join(combined["text"].tolist())
     assert "http://" not in all_text
@@ -206,8 +206,8 @@ def test_run_prepare_data_applies_cleaning(tmp_path: Path) -> None:
 def test_run_prepare_data_missing_required_config_key(tmp_path: Path) -> None:
     raw_dir = tmp_path / "data" / "raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
-    raw_csv = raw_dir / "bbc-text.csv"
-    _write_bbc_like_csv(raw_csv)
+    raw_csv = raw_dir / "banking77-text.csv"
+    _write_banking77_like_csv(raw_csv)
 
     config = _make_base_config(tmp_path=tmp_path, raw_path=raw_csv)
     del config["data"]["raw_path"]

@@ -7,7 +7,7 @@
 #   python scripts/train.py    --config configs/dapt_then_finetune.yaml
 
 project:
-  name: "BBC-news-classification-lab"
+  name: "Banking77-text-classification-lab"
   version: "0.1.0"
   random_seed: 42
 
@@ -20,10 +20,10 @@ dapt:
   per_device_eval_batch_size: 16
   num_train_epochs: 3
   weight_decay: 0.01
-  warmup_ratio: 0.1     # fraction of total steps used for LR warm-up
+  warmup_ratio: 0.1 # fraction of total steps used for LR warm-up
   mlm_probability: 0.15 # fraction of tokens randomly masked per step
   logging_steps: 50
-  save_total_limit: 2   # keep only the 2 most recent checkpoints
+  save_total_limit: 2 # keep only the 2 most recent checkpoints
 
 # ── Stage 2: Classification fine-tuning ────────────────────────────────────────
 # model.name points at the DAPT checkpoint so train.py continues from it
@@ -53,7 +53,7 @@ data:
   test_path: "data/processed/test.csv"
   label_mapping_path: "data/processed/label_mapping.json"
   text_column: "text"
-  label_column: "category"   # human-readable label column (string)
+  label_column: "category" # human-readable label column (string)
   label_id_column: "label_id"
 
 # ── Evaluation ─────────────────────────────────────────────────────────────────
@@ -64,9 +64,9 @@ evaluation:
 
 # ── Calibration ────────────────────────────────────────────────────────────────
 calibration:
-  model_dir: "artifacts/models/dapt_then_finetune"       # trained model to calibrate
+  model_dir: "artifacts/models/dapt_then_finetune" # trained model to calibrate
   calibrator_dir: "artifacts/calibrators/dapt_then_finetune" # where temperature.json is written
-  report_dir: "artifacts/reports/dapt_then_finetune"     # where calibration metrics/bins are written
+  report_dir: "artifacts/reports/dapt_then_finetune" # where calibration metrics/bins are written
   n_bins: 15 # number of confidence bins for ECE
   per_device_eval_batch_size: 16
 
@@ -75,7 +75,7 @@ inference:
   model_dir: "artifacts/models/dapt_then_finetune"
   label_mapping_path: "artifacts/models/dapt_then_finetune/label_mapping.json"
   temperature_path: "artifacts/calibrators/dapt_then_finetune/temperature.json"
-  abstention_threshold: 0.5 # minimum confidence to emit a prediction (0 = never abstain)
+  abstention_threshold: 0.1 # minimum confidence to emit a prediction (0 = never abstain)
   max_length: 512
 
 # ── Robustness ─────────────────────────────────────────────────────────────────

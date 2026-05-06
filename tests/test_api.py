@@ -23,17 +23,17 @@ class FakePredictor:
     abstention_threshold = 0.5
     max_length = 512
     device = "cpu"
-    id2label = {0: "business", 1: "sport"}
+    id2label = {0: "balance", 1: "card_arrival"}
 
     def predict(self, text: str) -> dict:
         if text == "bad":
             raise ValueError("bad input")
         return {
-            "label": "sport",
-            "raw_label": "sport",
+            "label": "card_arrival",
+            "raw_label": "card_arrival",
             "confidence": 0.9,
             "abstained": False,
-            "probabilities": {"business": 0.1, "sport": 0.9},
+            "probabilities": {"balance": 0.1, "card_arrival": 0.9},
             "model_dir": self.model_dir,
             "temperature": self.temperature,
         }
@@ -96,7 +96,7 @@ def test_model_info(client: TestClient) -> None:
     assert response.status_code == 200
     data = response.json()
     assert data["model_dir"] == FakePredictor.model_dir
-    assert data["labels"] == ["business", "sport"]
+    assert data["labels"] == ["balance", "card_arrival"]
     assert data["temperature"] == FakePredictor.temperature
     assert data["abstention_threshold"] == FakePredictor.abstention_threshold
     assert data["max_length"] == FakePredictor.max_length
@@ -109,11 +109,11 @@ def test_model_info(client: TestClient) -> None:
 
 
 def test_predict_success(client: TestClient) -> None:
-    response = client.post("/predict", json={"text": "some news text"})
+    response = client.post("/predict", json={"text": "When will my replacement card arrive?"})
     assert response.status_code == 200
     data = response.json()
-    assert data["label"] == "sport"
-    assert data["raw_label"] == "sport"
+    assert data["label"] == "card_arrival"
+    assert data["raw_label"] == "card_arrival"
     assert data["confidence"] == pytest.approx(0.9)
     assert data["abstained"] is False
     assert "probabilities" in data
@@ -133,7 +133,9 @@ def test_predict_value_error_becomes_400(client: TestClient) -> None:
 
 
 def test_predict_when_not_ready_returns_503(no_model_client: TestClient) -> None:
-    response = no_model_client.post("/predict", json={"text": "some news text"})
+    response = no_model_client.post(
+        "/predict", json={"text": "When will my replacement card arrive?"}
+    )
     assert response.status_code == 503
 
 

@@ -77,7 +77,7 @@ artifacts/reports/experiment_summary.csv
 
 ```bash
 # Clone the repo
-git clone <repo-url> && cd BBC-news-classification-lab
+git clone <repo-url> && cd Banking77-text-classification-lab
 
 # Create and activate venv
 python -m venv .venv
@@ -241,7 +241,7 @@ Notes:
 ## Project Structure
 
 ```
-BBC-news-classification-lab/
+Banking77-text-classification-lab/
 │
 ├── README.md                         # Project overview, quick start, architecture, and results
 ├── pyproject.toml                    # Package metadata, linting, formatting, and test configuration

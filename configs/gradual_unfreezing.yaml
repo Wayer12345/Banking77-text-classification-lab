@@ -5,7 +5,7 @@
 
 strategy:
   name: "last_n_layers"
-  n_layers: 2 # number of transformer layers (from the top) kept unfrozen during training
+  n_layers: 4 # number of transformer layers (from the top) kept unfrozen during training
 
 model:
   name: "distilbert-base-uncased"
@@ -40,7 +40,7 @@ inference:
   model_dir: "artifacts/models/last_n_layers" # directory containing saved model & tokenizer
   label_mapping_path: "data/processed/label_mapping.json"
   # temperature_path: "artifacts/calibrators/last_n_layers/temperature.json"  # optional, for calibrated inference
-  abstention_threshold: 0.5 # minimum confidence to emit a prediction (0 = never abstain)
+  abstention_threshold: 0.1 # minimum confidence to emit a prediction (0 = never abstain)
   max_length: 512 # max token length passed to the tokenizer
 
 calibration:

@@ -12,7 +12,7 @@ from transferlab.data.splitting import (
 
 def make_dataset(samples_per_class: int = 20) -> pd.DataFrame:
     """Build a small labeled dataset with unique texts per row."""
-    classes = ("business", "sport", "tech")
+    classes = ("balance", "card_arrival", "transfer_fee")
     rows: list[dict[str, str]] = []
     for cls in classes:
         for i in range(samples_per_class):
@@ -74,7 +74,7 @@ def test_split_train_val_test_does_not_mutate_input() -> None:
 def test_split_train_val_test_stratified_preserves_classes() -> None:
     df = make_dataset(20)
     train_df, val_df, test_df = split_train_val_test(df, random_seed=42)
-    expected = {"business", "sport", "tech"}
+    expected = {"balance", "card_arrival", "transfer_fee"}
     assert set(train_df["category"].unique()) == expected
     assert set(val_df["category"].unique()) == expected
     assert set(test_df["category"].unique()) == expected
@@ -118,8 +118,8 @@ def test_split_train_val_test_empty_dataframe() -> None:
 def test_split_train_val_test_stratify_fails_for_tiny_classes() -> None:
     df = pd.DataFrame(
         {
-            "text": ["only_one_business", "s1", "s2", "t1", "t2"],
-            "category": ["business", "sport", "sport", "tech", "tech"],
+            "text": ["only_one_balance", "c1", "c2", "t1", "t2"],
+            "category": ["balance", "card_arrival", "card_arrival", "transfer_fee", "transfer_fee"],
         }
     )
     with pytest.raises(ValueError, match="stratified train/val/test"):
@@ -152,7 +152,7 @@ def test_sample_train_fraction_does_not_mutate_input() -> None:
 def test_sample_train_fraction_stratified_preserves_classes() -> None:
     train_df = make_dataset(20)
     out = sample_train_fraction(train_df, fraction=0.5, random_seed=42)
-    assert set(out["category"].unique()) == {"business", "sport", "tech"}
+    assert set(out["category"].unique()) == {"balance", "card_arrival", "transfer_fee"}
 
 
 def test_sample_train_fraction_reproducible_with_seed() -> None:
@@ -198,8 +198,8 @@ def test_sample_train_fraction_empty_dataframe() -> None:
 def test_sample_train_fraction_stratify_fails_for_tiny_classes() -> None:
     train_df = pd.DataFrame(
         {
-            "text": ["b1", "s1", "s2", "t1", "t2"],
-            "category": ["business", "sport", "sport", "tech", "tech"],
+            "text": ["b1", "c1", "c2", "t1", "t2"],
+            "category": ["balance", "card_arrival", "card_arrival", "transfer_fee", "transfer_fee"],
         }
     )
     with pytest.raises(ValueError, match="stratified sampling"):

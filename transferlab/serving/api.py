@@ -1,4 +1,4 @@
-"""FastAPI app factory for the BBC-news classification serving layer.
+"""FastAPI app factory for the Banking77 intents classification serving layer.
 
 Thin HTTP wrapper around :class:`transferlab.inference.predictor.Predictor`.
 No ML logic lives here — all inference is delegated to the Predictor.
@@ -27,7 +27,7 @@ from transferlab.serving.schemas import (
 
 logger = logging.getLogger(__name__)
 
-_APP_TITLE = "BBC News Classification API"
+_APP_TITLE = "Banking77 intents Classification API"
 _APP_VERSION = "0.1.0"
 
 

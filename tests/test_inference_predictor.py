@@ -18,7 +18,7 @@ from transferlab.inference.predictor import Predictor
 # Constants
 # ---------------------------------------------------------------------------
 
-_LABEL_MAPPING = {"business": 0, "sport": 1, "tech": 2}
+_LABEL_MAPPING = {"balance": 0, "card_arrival": 1, "transfer_fee": 2}
 
 # ---------------------------------------------------------------------------
 # Fake model / tokenizer helpers
@@ -168,10 +168,10 @@ def test_predict_success_with_monkeypatch(tmp_path: Path, monkeypatch) -> None:
         "model_dir",
         "temperature",
     }.issubset(result.keys())
-    assert result["raw_label"] == "sport"
+    assert result["raw_label"] == "card_arrival"
     assert abs(sum(result["probabilities"].values()) - 1.0) < 1e-5
     assert result["abstained"] is False
-    assert result["label"] == "sport"
+    assert result["label"] == "card_arrival"
 
 
 def test_predict_applies_abstention(tmp_path: Path, monkeypatch) -> None:
