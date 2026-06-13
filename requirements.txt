@@ -82,7 +82,7 @@ typer==0.25.0
 types-PyYAML==6.0.12.20260408
 typing-inspection==0.4.2
 typing_extensions==4.15.0
-urllib3==2.6.3
+urllib3==2.7.0
 uvicorn==0.46.0
 wheel==0.47.0
 xxhash==3.7.0
