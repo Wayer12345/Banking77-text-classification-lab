@@ -46,7 +46,7 @@ packaging==26.2
 pandas==3.0.2
 pathspec==1.1.1
 peft==0.19.1
-pillow==12.2.0
+pillow==12.3.0
 platformdirs==4.9.6
 pluggy==1.6.0
 propcache==0.4.1
